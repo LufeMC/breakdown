@@ -526,3 +526,21 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Layout component maintains modal open/loading state separately to prevent modal close during save
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-28 - US-033
+- What was implemented: Goal creation with automatic breakdown cascade trigger
+- Files changed:
+  - `src/renderer/src/App.tsx` - Added BreakdownProvider to wrap app for breakdown flow context
+  - `src/renderer/src/components/Layout.tsx` - Integrated goal creation with goalsStore and breakdownContext, added toast state
+  - `src/renderer/src/components/Toast.tsx` - New toast notification components (Toast and BreakdownToast)
+  - `src/renderer/src/components/index.ts` - Added Toast component exports
+- **Learnings for future iterations:**
+  - `BreakdownProvider` must wrap the app to enable `useBreakdownContext()` hook usage
+  - Goal creation flow: insert goal → close modal → start breakdown → show toast → on complete, add sub-goals to store
+  - `GoalInsert` type requires `parent_goal_id` field (set to `null` for user-created root goals)
+  - Toast component uses `useEffect` to track breakdown status changes and update message/visibility
+  - `BreakdownToast` variant shows spinner for loading, checkmark for success, X for error
+  - Breakdown flow handles clarification automatically via BreakdownProvider's auto-rendered modal
+  - Toast auto-dismisses after 4s on success/error; manual dismiss resets breakdown state
+  - Import breakdown context as `import { useBreakdownContext } from '@renderer/contexts'`
+---
