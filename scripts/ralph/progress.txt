@@ -38,6 +38,9 @@ Started: Tue Jan 27 18:58:08 PST 2026
 - Confetti library: `canvas-confetti` - import utilities from `@renderer/lib/confetti` for celebration animations
 - Use dynamic imports (`await import('./store')`) in Zustand stores to avoid circular dependencies between stores
 - Loading components: `LoadingSpinner` (bouncing dots), `InlineSpinner` (circular for buttons), `SkeletonCard` (card placeholders with variants), `SkeletonList`, `KanbanBoardSkeleton`
+- Electron IPC: main uses `ipcMain.on()`, preload exposes via `contextBridge.exposeInMainWorld('api', api)`, renderer accesses via `window.api`
+- Window type declarations for preload API go in `src/renderer/src/env.d.ts` (separate from preload's index.d.ts due to different tsconfig)
+- System tray integration: `useTrayIntegration()` hook in renderer updates badge via `window.api.updateTrayBadge(count)`
 
 ---
 
@@ -1035,4 +1038,27 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Each step has its own color scheme: lavender, sky, mint, peach
   - Step icons are inline SVGs for simplicity
   - Manual browser verification needed (no dev-browser skill available)
+---
+
+## 2026-01-27 - US-061
+- What was implemented: Configured Electron system tray with badge, context menu, and minimize-to-tray behavior
+- Files changed:
+  - `src/main/index.ts` - Added Tray, IPC handlers, minimize-to-tray, tray icon creation, context menu
+  - `src/preload/index.ts` - Added updateTrayBadge and onNavigate IPC bridge functions
+  - `src/preload/index.d.ts` - Added BreakdownAPI interface with tray methods
+  - `src/renderer/src/hooks/useTrayIntegration.ts` - New hook for tray integration (badge updates, navigation)
+  - `src/renderer/src/hooks/index.ts` - Added barrel export for useTrayIntegration
+  - `src/renderer/src/App.tsx` - Integrated useTrayIntegration hook in ProtectedApp
+  - `src/renderer/src/env.d.ts` - Added Window.api type declaration for renderer
+- **Learnings for future iterations:**
+  - System tray is created in main process using `new Tray(icon)` from electron
+  - Tray icon can be created programmatically using `nativeImage.createFromBuffer()` with RGBA buffer
+  - Use module-level `isQuitting` variable to track app quit state (simpler than extending App interface)
+  - IPC communication: main uses `ipcMain.on()`, preload uses `ipcRenderer.send()` and `ipcRenderer.on()`
+  - Preload exposes API via `contextBridge.exposeInMainWorld('api', api)`
+  - Window types for renderer must be declared in `src/renderer/src/env.d.ts` (separate tsconfig)
+  - `useTrayIntegration()` hook monitors action plans store and updates tray badge on change
+  - On macOS, use `app.dock.setBadge()` for dock icon badge in addition to tray tooltip
+  - Tray context menu navigation sends 'navigate' event to renderer via `mainWindow.webContents.send()`
+  - Check `typeof window.api?.updateTrayBadge === 'function'` before using to handle non-Electron environments
 ---
