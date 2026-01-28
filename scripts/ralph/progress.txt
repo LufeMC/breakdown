@@ -35,6 +35,8 @@ Started: Tue Jan 27 18:58:08 PST 2026
 - Zustand stores in `src/renderer/src/stores/` - import as `import { useGoalsStore } from '@renderer/stores'`
 - Zustand store pattern: use `create<StateType>((set, get) => ({ ... }))` with separate loading/error states per operation
 - `GoalWithChildren` type extends `Goal` with `children: GoalWithChildren[]` - use `getGoalHierarchy()` from store to get tree structure
+- Confetti library: `canvas-confetti` - import utilities from `@renderer/lib/confetti` for celebration animations
+- Use dynamic imports (`await import('./store')`) in Zustand stores to avoid circular dependencies between stores
 
 ---
 
@@ -696,4 +698,23 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Combined ref pattern for both dnd-kit setNodeRef and click-outside cardRef
   - `ENERGY_BADGE_STYLES` constant maps energy levels to visual styling (low=mint, medium=sky, high=coral)
   - Manual browser verification needed (no dev-browser skill available)
+---
+
+## 2026-01-28 - US-043
+- What was implemented: Completion cascade up goal hierarchy when Action Plan moved to Complete
+- Files changed:
+  - `package.json` - Added canvas-confetti dependency
+  - `src/renderer/src/stores/useGoalsStore.ts` - Added cascadeGoalCompletion() and getSiblingGoals()
+  - `src/renderer/src/stores/useActionPlansStore.ts` - Updated updateActionPlanStatus() to trigger cascade on completion
+  - `src/renderer/src/lib/confetti.ts` - New confetti utility with pastel colors for celebrations
+  - `src/renderer/src/pages/KanbanPage.tsx` - Integrated confetti firing on cascade completion
+- **Learnings for future iterations:**
+  - `cascadeGoalCompletion(goalId)` marks goal as completed, then checks if all siblings are complete to cascade up
+  - Use dynamic import `await import('./useGoalsStore')` to avoid circular dependency between stores
+  - `canvas-confetti` library provides easy confetti animations - use `@types/canvas-confetti` for TypeScript types
+  - Confetti utility in `src/renderer/src/lib/confetti.ts` - import as `import { fireTaskConfetti, fireActionPlanConfetti, fireQuarterlyGoalConfetti, fireCascadeConfetti } from '@renderer/lib/confetti'`
+  - `fireCascadeConfetti(completedGoalIds, goalsById)` determines if quarterly goal was completed for extra celebration
+  - `updateActionPlanStatus()` now returns `{ completedGoalIds: string[] }` for triggering confetti
+  - Cascade stops when: no parent goal, or not all siblings are completed
+  - No browser verification performed (no dev-browser skill available)
 ---
