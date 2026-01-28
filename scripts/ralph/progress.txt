@@ -934,3 +934,22 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Loading state shows section skeletons, empty state shows cute illustrations with pulsing decorations
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-28 - US-056
+- What was implemented: Created weekly reflection form for saving user reflections
+- Files changed:
+  - `src/renderer/src/components/WeeklyReflectionForm.tsx` - New component with full reflection form
+  - `src/renderer/src/components/index.ts` - Added WeeklyReflectionForm exports
+  - `src/renderer/src/pages/WeeklyReviewPage.tsx` - Added reflection form section at bottom, added formatDateToString helper
+- **Learnings for future iterations:**
+  - `WeeklyReflectionForm` component: import as `import { WeeklyReflectionForm } from '@renderer/components'`
+  - Props: `userId: string`, `weekStart: string` (YYYY-MM-DD format), optional `onSave?: (reflection) => void`
+  - Component loads existing reflection using `supabase.from('reflections').select('*').eq('week_start', weekStart).maybeSingle()`
+  - Uses `.maybeSingle()` (not `.single()`) since reflection may not exist for a week yet
+  - Form tracks unsaved changes by comparing formData with existingReflection
+  - Save button shows loading spinner during save, disabled when no changes
+  - Success/error messages shown inline below form fields
+  - Optional fields (biggest_win, biggest_blocker, next_week_focus) use different pastel border colors (mint, peach, sky)
+  - `formatDateToString(date)` helper converts Date to YYYY-MM-DD for database queries
+  - Manual browser verification needed (no dev-browser skill available)
+---
