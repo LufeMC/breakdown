@@ -299,6 +299,7 @@ export function Layout({ children }: LayoutProps): React.JSX.Element {
   const { createGoal, addGoals } = useGoalsStore()
   const {
     energyLevel,
+    isLoading,
     isSaving: isSavingEnergy,
     fetchTodayState,
     setEnergyLevel
@@ -313,12 +314,24 @@ export function Layout({ children }: LayoutProps): React.JSX.Element {
   const [toastVisible, setToastVisible] = useState(false)
   const [toastMessage, setToastMessage] = useState('')
 
-  // Fetch today's energy state on mount
+  // Track if we've done the initial energy check to auto-prompt
+  const [hasCheckedEnergy, setHasCheckedEnergy] = useState(false)
+
+  // Fetch today's energy state on mount and auto-prompt if not set
   useEffect(() => {
     if (user) {
-      fetchTodayState(user.id)
+      fetchTodayState(user.id).then(() => {
+        setHasCheckedEnergy(true)
+      })
     }
   }, [user, fetchTodayState])
+
+  // Automatically show energy selector modal if energy not set for today
+  useEffect(() => {
+    if (hasCheckedEnergy && !isLoading && energyLevel === null) {
+      setIsEnergySelectorOpen(true)
+    }
+  }, [hasCheckedEnergy, isLoading, energyLevel])
 
   // Determine toast states from breakdown status
   const isBreakdownLoading = ['breaking_down', 'processing_answers', 'saving'].includes(breakdownState.status)
