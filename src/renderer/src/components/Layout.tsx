@@ -12,6 +12,7 @@ import { useGoalsStore, useDailyStateStore } from '@renderer/stores'
 import { GoalCreationModal } from './GoalCreationModal'
 import { BreakdownToast } from './Toast'
 import { EnergySelectorModal } from './EnergySelector'
+import { Onboarding, hasCompletedOnboarding } from './Onboarding'
 import type { GoalFormData } from './GoalCreationModal'
 import type { GoalInsert, EnergyLevel } from '@renderer/types/database'
 
@@ -317,6 +318,20 @@ export function Layout({ children }: LayoutProps): React.JSX.Element {
   // Track if we've done the initial energy check to auto-prompt
   const [hasCheckedEnergy, setHasCheckedEnergy] = useState(false)
 
+  // Onboarding state - show after first login if not completed
+  const [showOnboarding, setShowOnboarding] = useState(false)
+  const [hasCheckedOnboarding, setHasCheckedOnboarding] = useState(false)
+
+  // Check if onboarding needs to be shown after first login
+  useEffect(() => {
+    if (user && !hasCheckedOnboarding) {
+      setHasCheckedOnboarding(true)
+      if (!hasCompletedOnboarding()) {
+        setShowOnboarding(true)
+      }
+    }
+  }, [user, hasCheckedOnboarding])
+
   // Fetch today's energy state on mount and auto-prompt if not set
   useEffect(() => {
     if (user) {
@@ -327,11 +342,12 @@ export function Layout({ children }: LayoutProps): React.JSX.Element {
   }, [user, fetchTodayState])
 
   // Automatically show energy selector modal if energy not set for today
+  // Only show after onboarding is complete to avoid modal overlap
   useEffect(() => {
-    if (hasCheckedEnergy && !isLoading && energyLevel === null) {
+    if (hasCheckedEnergy && !isLoading && energyLevel === null && !showOnboarding) {
       setIsEnergySelectorOpen(true)
     }
-  }, [hasCheckedEnergy, isLoading, energyLevel])
+  }, [hasCheckedEnergy, isLoading, energyLevel, showOnboarding])
 
   // Determine toast states from breakdown status
   const isBreakdownLoading = ['breaking_down', 'processing_answers', 'saving'].includes(breakdownState.status)
@@ -385,6 +401,10 @@ export function Layout({ children }: LayoutProps): React.JSX.Element {
 
   const handleEnergySelectorClose = () => {
     setIsEnergySelectorOpen(false)
+  }
+
+  const handleOnboardingComplete = () => {
+    setShowOnboarding(false)
   }
 
   const handleOpenGoalModal = () => {
@@ -611,6 +631,9 @@ export function Layout({ children }: LayoutProps): React.JSX.Element {
         onSelect={handleEnergySelect}
         isSaving={isSavingEnergy}
       />
+
+      {/* Onboarding Modal */}
+      <Onboarding isOpen={showOnboarding} onComplete={handleOnboardingComplete} />
     </div>
   )
 }

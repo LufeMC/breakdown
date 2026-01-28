@@ -52,3 +52,6 @@ export type { SkeletonCardProps, SkeletonListProps, KanbanColumnSkeletonProps, S
 
 export { EmptyState } from './EmptyState'
 export type { EmptyStateProps, EmptyStateVariant } from './EmptyState'
+
+export { Onboarding, hasCompletedOnboarding, markOnboardingComplete } from './Onboarding'
+export type { OnboardingProps } from './Onboarding'
