@@ -425,3 +425,18 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Pattern for user-friendly errors: lowercase message, check for keywords with includes()
   - The form was already set up with isLoading/disabled state and success message from US-025
 ---
+
+## 2026-01-28 - US-027
+- What was implemented: Created login page UI with email/password form, remember me checkbox, and pastel styling
+- Files changed:
+  - `src/renderer/src/pages/LoginPage.tsx` - New login form component with validation
+  - `src/renderer/src/pages/index.ts` - Added LoginPage export
+  - `src/renderer/src/App.tsx` - Added /login route
+- **Learnings for future iterations:**
+  - Login form follows same patterns as RegisterPage: validation, touched state, error display
+  - Remember me checkbox styled with Tailwind's checkbox classes and coral accent color
+  - Forgot password link points to `/forgot-password` (route will be created later)
+  - Login implementation placeholder in place - actual Supabase auth will be added in US-028
+  - autoComplete attribute: use "current-password" for login, "new-password" for registration
+  - Manual browser verification needed (no dev-browser skill available)
+---
