@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import { RegisterPage, LoginPage } from '@renderer/pages'
+import { RegisterPage, LoginPage, GoalsPage } from '@renderer/pages'
 import { AuthProvider, BreakdownProvider } from '@renderer/contexts'
 import { Layout, ProtectedRoute } from '@renderer/components'
 
@@ -20,18 +20,6 @@ function KanbanPage(): React.JSX.Element {
   )
 }
 
-function GoalsPage(): React.JSX.Element {
-  return (
-    <div className="flex flex-col items-center justify-center py-12">
-      <div className="bg-white rounded-2xl shadow-soft-lg p-8 text-center max-w-md">
-        <h1 className="font-heading text-2xl font-bold text-sky-300 mb-2">Goals</h1>
-        <p className="font-body text-lavender-400">
-          Your goal hierarchy will appear here. Coming soon!
-        </p>
-      </div>
-    </div>
-  )
-}
 
 function MyDayPage(): React.JSX.Element {
   return (
