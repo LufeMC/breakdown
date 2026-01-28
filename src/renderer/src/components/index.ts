@@ -22,3 +22,6 @@ export type { GoalCardProps } from './GoalCard'
 
 export { GoalTreeView } from './GoalTreeView'
 export type { GoalTreeViewProps } from './GoalTreeView'
+
+export { KanbanCard } from './KanbanCard'
+export type { KanbanCardProps } from './KanbanCard'

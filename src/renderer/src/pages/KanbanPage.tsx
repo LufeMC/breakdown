@@ -10,6 +10,7 @@
 import { useEffect } from 'react'
 import { useAuth } from '@renderer/contexts'
 import { useActionPlansStore } from '@renderer/stores'
+import { KanbanCard } from '@renderer/components'
 import type { KanbanStatus } from '@renderer/types/database'
 import type {
   ActionPlanWithProgress,
@@ -187,38 +188,6 @@ function LoadingSkeleton(): React.JSX.Element {
           </div>
         </div>
       ))}
-    </div>
-  )
-}
-
-// ============================================================================
-// Kanban Card Component (Placeholder - will be enhanced in US-040)
-// ============================================================================
-
-interface KanbanCardProps {
-  actionPlan: ActionPlanWithProgress
-}
-
-function KanbanCard({ actionPlan }: KanbanCardProps): React.JSX.Element {
-  return (
-    <div className="bg-white rounded-xl shadow-soft p-4 border-l-4 border-lavender-300 hover:shadow-soft-md transition-shadow duration-200 cursor-pointer">
-      {/* Goal title */}
-      <h4 className="font-heading font-semibold text-gray-800 text-sm mb-2 line-clamp-2">
-        {actionPlan.goal.title}
-      </h4>
-
-      {/* Progress indicator */}
-      <div className="flex items-center gap-2">
-        <div className="flex-1 h-1.5 bg-lavender-100 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-coral-200 rounded-full transition-all duration-300"
-            style={{ width: `${actionPlan.progress}%` }}
-          />
-        </div>
-        <span className="font-body text-xs text-gray-500">
-          {actionPlan.completedTasks}/{actionPlan.totalTasks}
-        </span>
-      </div>
     </div>
   )
 }
