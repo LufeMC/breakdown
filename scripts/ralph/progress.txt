@@ -997,3 +997,21 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Animated decorative dots use pastel colors with staggered animation delays
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-27 - US-059
+- What was implemented: Added confetti animations for task and action plan completions
+- Files changed:
+  - `src/renderer/src/components/KanbanCard.tsx` - Added fireTaskConfetti() call when task is completed
+  - `src/renderer/src/pages/ActionPlanDetailPage.tsx` - Added fireTaskConfetti() call when task is completed
+- **Learnings for future iterations:**
+  - Confetti utility already existed in `src/renderer/src/lib/confetti.ts` (was added in US-043)
+  - canvas-confetti library was already installed
+  - `fireTaskConfetti()` triggers small confetti burst (30 particles, gravity: 1.2) - well under 2 seconds
+  - `fireActionPlanConfetti()` triggers medium burst (80 particles) when action plan moves to Complete
+  - `fireQuarterlyGoalConfetti()` fires for exactly 2 seconds with particles from both sides
+  - `fireCascadeConfetti()` orchestrates which confetti fires based on completed goal types
+  - Import confetti as `import { fireTaskConfetti, fireActionPlanConfetti, fireCascadeConfetti } from '@renderer/lib/confetti'`
+  - Task confetti only fires when `newCompleted` is true (not when uncompleting a task)
+  - Action plan confetti was already integrated in KanbanPage drag-drop handler (US-043)
+  - Manual browser verification needed (no dev-browser skill available)
+---
