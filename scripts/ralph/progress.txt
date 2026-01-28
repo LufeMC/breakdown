@@ -440,3 +440,16 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - autoComplete attribute: use "current-password" for login, "new-password" for registration
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-28 - US-028
+- What was implemented: Integrated Supabase Auth for user login with signInWithPassword
+- Files changed:
+  - `src/renderer/src/pages/LoginPage.tsx` - Added supabase.auth.signInWithPassword integration, error handling, and navigation
+- **Learnings for future iterations:**
+  - Supabase auth uses `supabase.auth.signInWithPassword({ email, password })` for login
+  - Remember me preference stored in localStorage (`breakdown-remember-me`) for later session persistence logic
+  - Use `useNavigate()` from react-router-dom for programmatic navigation after successful auth
+  - Common login errors to handle: invalid credentials, email not confirmed, rate limit, network errors
+  - On success, navigate to `/` (Kanban board/home route)
+  - Manual browser verification needed (no dev-browser skill available)
+---
