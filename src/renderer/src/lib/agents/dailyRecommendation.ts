@@ -436,3 +436,108 @@ export class DailyRecommendationError extends Error {
     this.name = 'DailyRecommendationError'
   }
 }
+
+// ============================================================================
+// Main Functions
+// ============================================================================
+
+import { getJSONCompletion, LLMError, isLLMConfigured } from '@renderer/lib/llm'
+
+/**
+ * Generates daily recommendations for which Action Plans to work on today.
+ *
+ * This function analyzes the user's active Action Plans and recommends 3-5 items
+ * to work on based on:
+ * - User's current energy level
+ * - Deadline proximity
+ * - Momentum (recent activity)
+ * - Strategic value
+ * - Stuck items that need attention
+ *
+ * @param input - The input data including energy level and active action plans
+ * @returns 3-5 prioritized recommendations with reasons and energy match indicators
+ * @throws DailyRecommendationError if there are no active action plans
+ * @throws LLMError if the LLM call fails
+ *
+ * @example
+ * ```typescript
+ * const result = await generateDailyRecommendations({
+ *   energy_level: 'medium',
+ *   active_action_plans: [
+ *     {
+ *       id: 'plan-1',
+ *       daily_goal_title: 'Set up user authentication',
+ *       parent_chain: ['Build MVP', 'Q1 Launch'],
+ *       kanban_status: 'in_progress',
+ *       deadline: '2024-01-15',
+ *       progress_percent: 67,
+ *       substate: 'midway',
+ *       remaining_minutes: 90,
+ *       days_since_activity: 0,
+ *       average_energy: 'medium'
+ *     }
+ *   ],
+ *   yesterday_completed: [],
+ *   stuck_items: []
+ * })
+ *
+ * // Display recommendations
+ * result.output.recommendations.forEach((rec) => {
+ *   console.log(`#${rec.priority}: ${rec.reason} (${rec.energy_match})`)
+ * })
+ *
+ * // Show summary
+ * console.log(result.output.summary)
+ * ```
+ */
+export async function generateDailyRecommendations(
+  input: DailyRecommendationInput
+): Promise<DailyRecommendationResult> {
+  // Check if LLM is configured
+  if (!isLLMConfigured()) {
+    throw new DailyRecommendationError(
+      'OpenAI API key is not configured. Please set VITE_OPENAI_API_KEY in your .env file.'
+    )
+  }
+
+  // Handle edge case: no active action plans
+  if (input.active_action_plans.length === 0) {
+    throw new DailyRecommendationError(
+      'No active action plans available. Create some goals and action plans first.'
+    )
+  }
+
+  // Generate the user prompt
+  const userPrompt = generateRecommendationUserPrompt(input)
+
+  try {
+    // Call the LLM with validation
+    const result = await getJSONCompletion<DailyRecommendationOutput>({
+      systemPrompt: DAILY_RECOMMENDATION_SYSTEM_PROMPT,
+      userPrompt,
+      validate: isValidDailyRecommendationOutput
+    })
+
+    // Additional validation: ensure all recommended IDs exist in input
+    if (!validateRecommendedIds(result.data, input)) {
+      throw new LLMError(
+        'LLM recommended action plan IDs that do not exist in the input',
+        { recommendations: result.data.recommendations },
+        false
+      )
+    }
+
+    return {
+      output: result.data,
+      usage: result.usage
+    }
+  } catch (error) {
+    // Re-throw LLM errors as-is
+    if (error instanceof LLMError) {
+      throw error
+    }
+
+    // Wrap other errors
+    throw new DailyRecommendationError('Failed to generate daily recommendations', error)
+  }
+}
