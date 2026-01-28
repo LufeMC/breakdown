@@ -32,6 +32,8 @@ Started: Tue Jan 27 18:58:08 PST 2026
 - Form validation pattern: track `touched` state, show errors only after blur or submit
 - Auth state: wrap app with `AuthProvider`, use `useAuth()` for user/session/isLoading/isAuthenticated
 - Protected routes: wrap with `<ProtectedRoute>` component, auto-redirects to /login if not authenticated
+- Zustand stores in `src/renderer/src/stores/` - import as `import { useGoalsStore } from '@renderer/stores'`
+- Zustand store pattern: use `create<StateType>((set, get) => ({ ... }))` with separate loading/error states per operation
 
 ---
 
@@ -489,4 +491,22 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Protected routes use ProtectedRoute wrapper with nested Routes for layout integration
   - Energy level is null by default - will be populated from daily_states store in future story
   - Manual browser verification needed (no dev-browser skill available)
+---
+
+## 2026-01-27 - US-031
+- What was implemented: Created Zustand store for goals state management
+- Files changed:
+  - `package.json` - Added zustand dependency
+  - `src/renderer/src/stores/useGoalsStore.ts` - New Zustand store for goals
+  - `src/renderer/src/stores/index.ts` - Barrel export for stores
+- **Learnings for future iterations:**
+  - Zustand stores location: `src/renderer/src/stores/` - import as `import { useGoalsStore } from '@renderer/stores'`
+  - Use `create<StateType>((set, get) => ({ ... }))` pattern for Zustand stores
+  - Separate loading states for different operations: isLoading (fetch), isCreating, isUpdating (with ID), isDeleting (with ID)
+  - Store both flat `goals[]` array and `goalsById: Record<string, Goal>` map for efficient access patterns
+  - `getGoalHierarchy()` builds tree structure on demand from flat array
+  - `getAncestors(goalId)` returns parent chain from root to immediate parent
+  - createGoal only inserts to database; breakdown cascade is triggered separately via useBreakdownFlow hook
+  - deleteGoal finds all descendants iteratively to avoid nested function declarations in strict mode
+  - Use `Object.keys()` and index-based loops for ES5 compatibility instead of Set iteration
 ---
