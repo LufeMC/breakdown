@@ -756,3 +756,16 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Click on EnergyIndicator in header opens the modal to change energy level
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-28 - US-046
+- What was implemented: Added automatic energy prompt on app open when energy not set for today
+- Files changed:
+  - `src/renderer/src/components/Layout.tsx` - Added hasCheckedEnergy state and auto-show modal logic
+- **Learnings for future iterations:**
+  - Use separate `hasCheckedEnergy` state to track if initial fetch completed (don't rely on loading state alone)
+  - Chain `.then()` on `fetchTodayState()` to set flag after async operation completes
+  - Use separate `useEffect` for auto-show logic dependent on: hasCheckedEnergy, isLoading, energyLevel
+  - Modal only shows once after initial fetch if `energyLevel === null` (not set for today)
+  - The existing `EnergySelectorModal` handles selection and closes automatically after saving
+  - Manual browser verification needed (no dev-browser skill available)
+---
