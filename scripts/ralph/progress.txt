@@ -913,3 +913,24 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Hover reveal pattern for action buttons: `opacity-0 group-hover:opacity-100 transition-all`
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-27 - US-055
+- What was implemented: Created Weekly Review page layout with strategic summary
+- Files changed:
+  - `src/renderer/src/pages/WeeklyReviewPage.tsx` - New page component with full implementation
+  - `src/renderer/src/pages/index.ts` - Added WeeklyReviewPage export
+  - `src/renderer/src/App.tsx` - Updated to import and use new WeeklyReviewPage instead of placeholder
+- **Learnings for future iterations:**
+  - `WeeklyReviewPage` is now a proper page: import as `import { WeeklyReviewPage } from '@renderer/pages'`
+  - Week navigation uses `getWeekStart()` and `getWeekEnd()` helpers for Monday-Sunday weeks
+  - `formatWeekRange()` helper formats date ranges like "Jan 20 - Jan 26, 2026"
+  - Completed action plans filtered by `updated_at` within week range (using `isDateInWeek()` helper)
+  - Stalled action plans defined as: `kanban_status === 'in_progress'` AND `substate === 'just_started'` for > 3 days
+  - `STALLED_DAYS_THRESHOLD = 3` constant for stalled detection
+  - Action plans grouped by quarterly goal using `getAncestors()` then finding `horizon === 'quarterly'`
+  - Goal progress calculated by counting completed action plans under quarterly goal's descendant daily goals
+  - Uses BFS queue pattern to find all descendant daily goals of a quarterly goal
+  - `GroupedActionPlans` type: `{ quarterlyGoal: Goal | null, plans: ActionPlanWithProgress[] }`
+  - Loading state shows section skeletons, empty state shows cute illustrations with pulsing decorations
+  - Manual browser verification needed (no dev-browser skill available)
+---
