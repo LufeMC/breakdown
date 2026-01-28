@@ -34,6 +34,7 @@ Started: Tue Jan 27 18:58:08 PST 2026
 - Protected routes: wrap with `<ProtectedRoute>` component, auto-redirects to /login if not authenticated
 - Zustand stores in `src/renderer/src/stores/` - import as `import { useGoalsStore } from '@renderer/stores'`
 - Zustand store pattern: use `create<StateType>((set, get) => ({ ... }))` with separate loading/error states per operation
+- `GoalWithChildren` type extends `Goal` with `children: GoalWithChildren[]` - use `getGoalHierarchy()` from store to get tree structure
 
 ---
 
@@ -575,5 +576,25 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Click expands card to show: children list (non-daily) or Action Plan link (daily goals with `breakdown_status: 'ready'`)
   - Expanded content uses conditional rendering based on `goal.horizon === 'daily'` and `children.length > 0`
   - `getChildGoals(parentId)` from store returns direct children for a goal
+  - Manual browser verification needed (no dev-browser skill available)
+---
+
+## 2026-01-28 - US-036
+- What was implemented: Created goal hierarchy tree view with expandable nodes and color coding
+- Files changed:
+  - `src/renderer/src/components/GoalTreeView.tsx` - New component with full tree view implementation
+  - `src/renderer/src/components/index.ts` - Added GoalTreeView export
+  - `src/renderer/src/pages/GoalsPage.tsx` - Added view mode toggle (By Horizon / Tree View), integrated GoalTreeView
+- **Learnings for future iterations:**
+  - GoalTreeView component: import as `import { GoalTreeView } from '@renderer/components'`
+  - Props: `hierarchy: GoalWithChildren[]` (from `getGoalHierarchy()`), `isLoading?: boolean`
+  - Tree view filters to only show user-created roots (not AI generated), then shows AI children nested
+  - Horizon color coding constants: `HORIZON_COLORS` has dot/text/bg colors for each horizon
+  - Horizon labels: Q=Quarterly, M=Monthly, W=Weekly, D=Daily (single letter badges)
+  - Tree nodes start expanded by default (all IDs in `expandedNodes` Set)
+  - `expandAll()` and `collapseAll()` helper functions for bulk operations
+  - TreeNode uses recursive rendering with `level` prop for indentation (`marginLeft: level * 20px`)
+  - Daily goals with `breakdown_status: 'ready'` show hover-revealed Action Plan link
+  - View mode toggle in GoalsPage header allows switching between horizon tabs and tree view
   - Manual browser verification needed (no dev-browser skill available)
 ---
