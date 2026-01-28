@@ -13,6 +13,7 @@ import { useMemo, useState, useRef, useEffect } from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
 import { useGoalsStore, useActionPlansStore } from '@renderer/stores'
+import { fireTaskConfetti } from '@renderer/lib/confetti'
 import type { ActionPlanWithProgress } from '@renderer/stores/useActionPlansStore'
 import type { Goal, Task, PhaseWithTasks } from '@renderer/types/database'
 
@@ -266,6 +267,10 @@ export function KanbanCard({
     const newCompleted = task.status !== 'completed'
     try {
       await completeTask(task.id, newCompleted)
+      // Fire small confetti when task is completed
+      if (newCompleted) {
+        fireTaskConfetti()
+      }
     } catch (error) {
       // Error is handled in store, toast would be shown
       console.error('Failed to toggle task:', error)

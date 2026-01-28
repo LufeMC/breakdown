@@ -14,6 +14,7 @@ import { useParams, Link } from 'react-router-dom'
 import { useAuth } from '@renderer/contexts'
 import { useGoalsStore, useActionPlansStore } from '@renderer/stores'
 import { RegenerateActionPlanModal, SkeletonCard } from '@renderer/components'
+import { fireTaskConfetti } from '@renderer/lib/confetti'
 import type { ActionPlanWithProgress } from '@renderer/stores/useActionPlansStore'
 import type { Goal, Task, PhaseWithTasks, EnergyLevel } from '@renderer/types/database'
 
@@ -447,6 +448,10 @@ export function ActionPlanDetailPage(): React.JSX.Element {
     const newCompleted = task.status !== 'completed'
     try {
       await completeTask(task.id, newCompleted)
+      // Fire small confetti when task is completed
+      if (newCompleted) {
+        fireTaskConfetti()
+      }
     } catch (err) {
       console.error('Failed to toggle task:', err)
     }
