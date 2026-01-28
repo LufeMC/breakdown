@@ -413,3 +413,15 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Input styling: border-2, rounded-lg, py-3, focus:ring-2 focus:ring-coral-100
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-28 - US-026
+- What was implemented: Integrated Supabase Auth for user registration
+- Files changed:
+  - `src/renderer/src/pages/RegisterPage.tsx` - Added supabase.auth.signUp integration with error handling
+- **Learnings for future iterations:**
+  - Supabase auth uses `supabase.auth.signUp({ email, password })` for registration
+  - Error returned in `{ error }` destructure - throw it to handle in catch block
+  - Common Supabase auth errors to handle: already registered, invalid email, password requirements, rate limit, network errors
+  - Pattern for user-friendly errors: lowercase message, check for keywords with includes()
+  - The form was already set up with isLoading/disabled state and success message from US-025
+---
