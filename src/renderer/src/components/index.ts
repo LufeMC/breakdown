@@ -14,6 +14,9 @@ export type { LayoutProps } from './Layout'
 export { GoalCreationModal } from './GoalCreationModal'
 export type { GoalCreationModalProps, GoalFormData } from './GoalCreationModal'
 
+export { GoalEditModal } from './GoalEditModal'
+export type { GoalEditModalProps, GoalEditData } from './GoalEditModal'
+
 export { Toast, BreakdownToast } from './Toast'
 export type { ToastProps, ToastType, BreakdownToastProps } from './Toast'
 

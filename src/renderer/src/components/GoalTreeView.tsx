@@ -19,6 +19,7 @@ import type { GoalHorizon } from '@renderer/types/database'
 export interface GoalTreeViewProps {
   hierarchy: GoalWithChildren[]
   isLoading?: boolean
+  onEdit?: (goal: GoalWithChildren) => void
 }
 
 interface TreeNodeProps {
@@ -26,6 +27,7 @@ interface TreeNodeProps {
   level: number
   expandedNodes: Set<string>
   toggleNode: (id: string) => void
+  onEdit?: (goal: GoalWithChildren) => void
 }
 
 // ============================================================================
@@ -185,11 +187,30 @@ function CollapseAllIcon(): React.JSX.Element {
   )
 }
 
+function EditIcon(): React.JSX.Element {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+    </svg>
+  )
+}
+
 // ============================================================================
 // Tree Node Component
 // ============================================================================
 
-function TreeNode({ node, level, expandedNodes, toggleNode }: TreeNodeProps): React.JSX.Element {
+function TreeNode({ node, level, expandedNodes, toggleNode, onEdit }: TreeNodeProps): React.JSX.Element {
   const hasChildren = node.children.length > 0
   const isExpanded = expandedNodes.has(node.id)
   const horizonColors = HORIZON_COLORS[node.horizon]
@@ -199,6 +220,11 @@ function TreeNode({ node, level, expandedNodes, toggleNode }: TreeNodeProps): Re
   const handleToggle = (e: React.MouseEvent): void => {
     e.stopPropagation()
     toggleNode(node.id)
+  }
+
+  const handleEdit = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    onEdit?.(node)
   }
 
   return (
@@ -251,6 +277,17 @@ function TreeNode({ node, level, expandedNodes, toggleNode }: TreeNodeProps): Re
           </span>
         )}
 
+        {/* Edit Button (hover reveal) */}
+        {onEdit && (
+          <button
+            onClick={handleEdit}
+            className="opacity-0 group-hover:opacity-100 p-1 rounded text-gray-400 hover:text-sky-500 hover:bg-sky-50 transition-all"
+            title="Edit goal"
+          >
+            <EditIcon />
+          </button>
+        )}
+
         {/* Action Plan Link (for daily goals with ready status) */}
         {isDailyGoal && node.breakdown_status === 'ready' && (
           <Link
@@ -274,6 +311,7 @@ function TreeNode({ node, level, expandedNodes, toggleNode }: TreeNodeProps): Re
               level={level + 1}
               expandedNodes={expandedNodes}
               toggleNode={toggleNode}
+              onEdit={onEdit}
             />
           ))}
         </div>
@@ -362,7 +400,7 @@ function EmptyState(): React.JSX.Element {
 // Main Component
 // ============================================================================
 
-export function GoalTreeView({ hierarchy, isLoading }: GoalTreeViewProps): React.JSX.Element {
+export function GoalTreeView({ hierarchy, isLoading, onEdit }: GoalTreeViewProps): React.JSX.Element {
   // Filter to only show root nodes that are user-created (not AI generated)
   const userCreatedRoots = hierarchy.filter((goal) => !goal.is_ai_generated)
 
@@ -502,6 +540,7 @@ export function GoalTreeView({ hierarchy, isLoading }: GoalTreeViewProps): React
             level={0}
             expandedNodes={expandedNodes}
             toggleNode={toggleNode}
+            onEdit={onEdit}
           />
         ))}
       </div>

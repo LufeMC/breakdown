@@ -427,3 +427,26 @@ export async function deleteGoalWithDescendants(goalId: string): Promise<void> {
     )
   }
 }
+
+/**
+ * Delete all child goals of a parent goal (keeps the parent intact).
+ *
+ * This is used when regenerating a breakdown - the parent stays,
+ * but its children are replaced with new AI-generated ones.
+ * FK cascade will handle all nested records (grandchildren, action plans, etc.).
+ *
+ * @param parentGoalId - The parent goal ID whose children should be deleted
+ * @throws BreakdownDatabaseError if the delete fails
+ */
+export async function deleteChildGoals(parentGoalId: string): Promise<void> {
+  const { error } = await supabase.from('goals').delete().eq('parent_goal_id', parentGoalId)
+
+  if (error) {
+    throw new BreakdownDatabaseError(
+      `Failed to delete child goals: ${error.message}`,
+      'save_goals',
+      parentGoalId,
+      error
+    )
+  }
+}

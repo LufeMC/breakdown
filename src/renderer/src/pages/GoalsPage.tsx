@@ -5,13 +5,16 @@
  * Shows goal cards with title, deadline, and breakdown status badge.
  * Includes a Tree View tab showing the full goal hierarchy.
  * Includes a cute empty state when no goals exist.
+ * Supports editing goals via GoalEditModal.
  */
 
 import { useEffect, useState } from 'react'
-import { useAuth } from '@renderer/contexts'
+import { useAuth, useBreakdownContext } from '@renderer/contexts'
 import { useGoalsStore } from '@renderer/stores'
-import { GoalCard, GoalTreeView } from '@renderer/components'
-import type { GoalHorizon } from '@renderer/types/database'
+import { GoalCard, GoalTreeView, GoalEditModal } from '@renderer/components'
+import type { GoalEditData } from '@renderer/components'
+import type { Goal, GoalHorizon } from '@renderer/types/database'
+import { deleteChildGoals } from '@renderer/lib/breakdown/database'
 
 // ============================================================================
 // Types
@@ -150,9 +153,15 @@ function LoadingSkeleton(): React.JSX.Element {
 
 export function GoalsPage(): React.JSX.Element {
   const { user } = useAuth()
-  const { isLoading, error, fetchGoals, getGoalsByHorizon, getGoalHierarchy } = useGoalsStore()
+  const { isLoading, error, fetchGoals, getGoalsByHorizon, getGoalHierarchy, updateGoal, getAncestors } = useGoalsStore()
+  const { startBreakdown } = useBreakdownContext()
   const [viewMode, setViewMode] = useState<ViewMode>('horizon')
   const [activeTab, setActiveTab] = useState<GoalHorizon>('daily')
+
+  // Edit modal state
+  const [editingGoal, setEditingGoal] = useState<Goal | null>(null)
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
+  const [isSavingEdit, setIsSavingEdit] = useState(false)
 
   // Fetch goals on mount
   useEffect(() => {
@@ -169,6 +178,72 @@ export function GoalsPage(): React.JSX.Element {
 
   // Get active tab config for styling
   const activeTabConfig = HORIZON_TABS.find((t) => t.value === activeTab)
+
+  // Handle opening the edit modal
+  const handleEditGoal = (goal: Goal): void => {
+    setEditingGoal(goal)
+    setIsEditModalOpen(true)
+  }
+
+  // Handle closing the edit modal
+  const handleCloseEditModal = (): void => {
+    setIsEditModalOpen(false)
+    setEditingGoal(null)
+  }
+
+  // Handle saving goal edits
+  const handleSaveGoalEdit = async (
+    goalId: string,
+    updates: GoalEditData,
+    regenerateBreakdown: boolean
+  ): Promise<void> => {
+    if (!user?.id) return
+
+    setIsSavingEdit(true)
+    try {
+      // Update the goal in the database
+      await updateGoal(goalId, {
+        title: updates.title,
+        deadline: updates.deadline,
+        confidence_level: updates.confidence_level,
+        context: updates.context
+      })
+
+      // If regenerate breakdown is requested, delete children and restart breakdown
+      if (regenerateBreakdown && editingGoal) {
+        // Delete existing children (cascade will handle nested descendants)
+        await deleteChildGoals(goalId)
+
+        // Refetch goals to reflect deleted children
+        await fetchGoals(user.id)
+
+        // Get the updated goal from the store
+        const updatedGoal = useGoalsStore.getState().getGoalById(goalId)
+
+        if (updatedGoal) {
+          // Get ancestors for the breakdown context
+          const ancestors = getAncestors(goalId)
+
+          // Start the breakdown cascade with updated context
+          await startBreakdown(updatedGoal, {
+            userId: user.id,
+            ancestors,
+            additionalContext: updates.context || undefined,
+            onComplete: () => {
+              // Refresh goals after breakdown completes
+              fetchGoals(user.id)
+            }
+          })
+        }
+      }
+
+      handleCloseEditModal()
+    } catch (err) {
+      console.error('Failed to save goal edit:', err)
+    } finally {
+      setIsSavingEdit(false)
+    }
+  }
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6">
@@ -262,7 +337,7 @@ export function GoalsPage(): React.JSX.Element {
             ) : (
               <div className="space-y-3">
                 {filteredGoals.map((goal) => (
-                  <GoalCard key={goal.id} goal={goal} />
+                  <GoalCard key={goal.id} goal={goal} onEdit={handleEditGoal} />
                 ))}
               </div>
             )}
@@ -272,8 +347,17 @@ export function GoalsPage(): React.JSX.Element {
 
       {/* Tree View */}
       {viewMode === 'tree' && (
-        <GoalTreeView hierarchy={goalHierarchy} isLoading={isLoading} />
+        <GoalTreeView hierarchy={goalHierarchy} isLoading={isLoading} onEdit={handleEditGoal} />
       )}
+
+      {/* Goal Edit Modal */}
+      <GoalEditModal
+        goal={editingGoal}
+        isOpen={isEditModalOpen}
+        onClose={handleCloseEditModal}
+        onSave={handleSaveGoalEdit}
+        isLoading={isSavingEdit}
+      />
     </div>
   )
 }
