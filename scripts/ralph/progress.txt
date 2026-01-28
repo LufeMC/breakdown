@@ -472,3 +472,21 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Import auth context as `import { AuthProvider, useAuth } from '@renderer/contexts'`
   - Import ProtectedRoute as `import { ProtectedRoute } from '@renderer/components'`
 ---
+
+## 2026-01-27 - US-030
+- What was implemented: Created app layout with navigation header, user menu, and energy indicator
+- Files changed:
+  - `src/renderer/src/components/Layout.tsx` - New Layout component with header, navigation, user menu, and energy indicator
+  - `src/renderer/src/components/index.ts` - Added Layout export
+  - `src/renderer/src/App.tsx` - Integrated AuthProvider, Layout, and ProtectedRoute with routing
+- **Learnings for future iterations:**
+  - Layout component uses `useAuth()` hook for user info and signout functionality
+  - Navigation uses `useLocation()` from react-router-dom to highlight active route
+  - EnergyIndicator component shows battery icon with 1-3 bars based on level (low/medium/high)
+  - User menu uses dropdown pattern: button toggles state, backdrop div for closing, absolute positioned menu
+  - Mobile navigation uses horizontal tabs below header, hidden on md+ screens
+  - Placeholder pages (KanbanPage, GoalsPage, MyDayPage, WeeklyReviewPage) created as placeholders
+  - Protected routes use ProtectedRoute wrapper with nested Routes for layout integration
+  - Energy level is null by default - will be populated from daily_states store in future story
+  - Manual browser verification needed (no dev-browser skill available)
+---
