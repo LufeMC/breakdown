@@ -30,6 +30,8 @@ Started: Tue Jan 27 18:58:08 PST 2026
 - Pages in `src/renderer/src/pages/` - import as `import { PageName } from '@renderer/pages'`
 - Use `react-router-dom` for routing: `BrowserRouter`, `Routes`, `Route`, `Link`
 - Form validation pattern: track `touched` state, show errors only after blur or submit
+- Auth state: wrap app with `AuthProvider`, use `useAuth()` for user/session/isLoading/isAuthenticated
+- Protected routes: wrap with `<ProtectedRoute>` component, auto-redirects to /login if not authenticated
 
 ---
 
@@ -452,4 +454,21 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Common login errors to handle: invalid credentials, email not confirmed, rate limit, network errors
   - On success, navigate to `/` (Kanban board/home route)
   - Manual browser verification needed (no dev-browser skill available)
+---
+
+## 2026-01-28 - US-029
+- What was implemented: Created AuthContext for auth state management and ProtectedRoute for route protection
+- Files changed:
+  - `src/renderer/src/contexts/AuthContext.tsx` - New context with AuthProvider, useAuth hook, user/session/loading state
+  - `src/renderer/src/contexts/index.ts` - Added AuthProvider, useAuth, and type exports
+  - `src/renderer/src/components/ProtectedRoute.tsx` - New component that redirects to /login if not authenticated
+  - `src/renderer/src/components/index.ts` - Added ProtectedRoute export
+- **Learnings for future iterations:**
+  - `AuthProvider` wraps app and provides auth state via `useAuth()` hook
+  - Auth state includes: user, session, isLoading, isAuthenticated, signOut
+  - Use `supabase.auth.getSession()` for initial session check, then `onAuthStateChange` for updates
+  - `ProtectedRoute` shows loading spinner while auth state is loading to prevent flash of content
+  - ProtectedRoute passes current location in state so you can redirect back after login
+  - Import auth context as `import { AuthProvider, useAuth } from '@renderer/contexts'`
+  - Import ProtectedRoute as `import { ProtectedRoute } from '@renderer/components'`
 ---
