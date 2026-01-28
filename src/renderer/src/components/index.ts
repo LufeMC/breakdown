@@ -40,3 +40,6 @@ export type { RegenerateActionPlanModalProps } from './RegenerateActionPlanModal
 
 export { RegenerateBreakdownModal } from './RegenerateBreakdownModal'
 export type { RegenerateBreakdownModalProps } from './RegenerateBreakdownModal'
+
+export { WeeklyReflectionForm } from './WeeklyReflectionForm'
+export type { WeeklyReflectionFormProps } from './WeeklyReflectionForm'

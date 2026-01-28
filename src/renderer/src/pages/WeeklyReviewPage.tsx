@@ -11,6 +11,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useAuth } from '@renderer/contexts'
 import { useGoalsStore, useActionPlansStore } from '@renderer/stores'
+import { WeeklyReflectionForm } from '@renderer/components'
 import type { Goal } from '@renderer/types/database'
 import type { ActionPlanWithProgress } from '@renderer/stores/useActionPlansStore'
 
@@ -83,6 +84,16 @@ function daysSince(date: Date | string): number {
   const now = new Date()
   const diffMs = now.getTime() - d.getTime()
   return Math.floor(diffMs / (1000 * 60 * 60 * 24))
+}
+
+/**
+ * Format a Date to YYYY-MM-DD string
+ */
+function formatDateToString(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
 }
 
 // ============================================================================
@@ -666,6 +677,14 @@ export function WeeklyReviewPage(): React.JSX.Element {
               actionPlans={actionPlans}
               getChildGoals={getChildGoals}
             />
+
+            {/* Weekly Reflection Form */}
+            {user?.id && (
+              <WeeklyReflectionForm
+                userId={user.id}
+                weekStart={formatDateToString(weekRange.start)}
+              />
+            )}
           </div>
         )}
       </div>
