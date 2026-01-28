@@ -4,3 +4,6 @@
 
 export { ClarifyingQuestionsModal } from './ClarifyingQuestionsModal'
 export type { ClarifyingQuestionsModalProps } from './ClarifyingQuestionsModal'
+
+export { ProtectedRoute } from './ProtectedRoute'
+export type { ProtectedRouteProps } from './ProtectedRoute'
