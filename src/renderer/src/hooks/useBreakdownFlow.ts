@@ -51,6 +51,14 @@ export interface PendingClarification {
 }
 
 /**
+ * A queued breakdown request
+ */
+export interface QueuedBreakdownRequest {
+  goal: Goal
+  options: StartBreakdownOptions
+}
+
+/**
  * State of the breakdown flow
  */
 export interface BreakdownFlowState {
@@ -74,6 +82,8 @@ export interface BreakdownFlowState {
   pendingClarifications: PendingClarification[]
   /** Index of current clarification being processed */
   currentClarificationIndex: number
+  /** Queue of breakdown requests waiting to be processed */
+  breakdownQueue: QueuedBreakdownRequest[]
 }
 
 /**
@@ -117,9 +127,11 @@ export interface UseBreakdownFlowReturn {
   /** Cancel the current breakdown */
   cancel: () => void
   /** Reset the state to idle */
-  reset: () => void
+  reset: (preserveQueue?: boolean) => void
   /** Whether the modal should be shown */
   showClarificationModal: boolean
+  /** Number of breakdown requests waiting in the queue */
+  queueSize: number
 }
 
 // ============================================================================
@@ -136,7 +148,8 @@ const initialState: BreakdownFlowState = {
   error: null,
   clarificationRound: 0,
   pendingClarifications: [],
-  currentClarificationIndex: 0
+  currentClarificationIndex: 0,
+  breakdownQueue: []
 }
 
 // ============================================================================
@@ -188,11 +201,31 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
     accumulatedClarifications?: string
   } | null>(null)
 
+  // Ref to hold the queue processing function (to avoid circular dependency)
+  const processNextInQueueRef = useRef<() => Promise<void>>(() => Promise.resolve())
+
   /**
-   * Reset to initial state
+   * Schedule processing of the next item in the queue
+   * Uses a small delay to ensure state updates have been applied
    */
-  const reset = useCallback(() => {
-    setState(initialState)
+  const scheduleNextQueueItem = useCallback(() => {
+    setTimeout(() => {
+      processNextInQueueRef.current()
+    }, 100)
+  }, [])
+
+  /**
+   * Reset to initial state (preserves queue by default)
+   */
+  const reset = useCallback((preserveQueue = true) => {
+    if (preserveQueue) {
+      setState((prev) => ({
+        ...initialState,
+        breakdownQueue: prev.breakdownQueue
+      }))
+    } else {
+      setState(initialState)
+    }
     contextRef.current = null
   }, [])
 
@@ -207,7 +240,9 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
       })
     }
     reset()
-  }, [state.goal, state.status, reset])
+    // Process next item in queue after cancellation
+    scheduleNextQueueItem()
+  }, [state.goal, state.status, reset, scheduleNextQueueItem])
 
   /**
    * Process a breakdown result
@@ -248,6 +283,8 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
           success: false,
           error: result.error
         })
+        // Process next item in queue after failure
+        scheduleNextQueueItem()
         return
       }
 
@@ -272,6 +309,8 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
             success: true,
             actionPlanId: savedPlan.id
           })
+          // Process next item in queue after completion
+          scheduleNextQueueItem()
         } else if (result.sub_goals && result.sub_goals.length > 0) {
           // Non-daily goal - save sub-goals
           const goalInserts: GoalInsert[] = result.sub_goals.map((sg) =>
@@ -378,6 +417,8 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
               message,
               error: null
             }))
+            // Process next item in queue after completion
+            scheduleNextQueueItem()
           } else {
             setState((prev) => ({
               ...prev,
@@ -385,6 +426,8 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
               message: `Created ${savedGoals.length} sub-goals!`,
               error: null
             }))
+            // Process next item in queue after completion
+            scheduleNextQueueItem()
           }
           
           context.onComplete?.({
@@ -400,6 +443,8 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
             error: null
           }))
           context.onComplete?.({ success: true })
+          // Process next item in queue after completion
+          scheduleNextQueueItem()
         }
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'Failed to save'
@@ -413,15 +458,65 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
           success: false,
           error: errorMessage
         })
+        // Process next item in queue after failure
+        scheduleNextQueueItem()
       }
     },
-    []
+    [scheduleNextQueueItem]
   )
 
   /**
-   * Start breaking down a goal
+   * Check if a breakdown is currently in progress
    */
-  const startBreakdown = useCallback(
+  const isBreakdownInProgress = useCallback((): boolean => {
+    const currentStatus = stateRef.current.status
+    return (
+      currentStatus === 'breaking_down' ||
+      currentStatus === 'awaiting_clarification' ||
+      currentStatus === 'processing_answers' ||
+      currentStatus === 'saving'
+    )
+  }, [])
+
+  // Ref to hold executeBreakdown (to break circular dependency)
+  const executeBreakdownRef = useRef<(goal: Goal, options: StartBreakdownOptions) => Promise<void>>(
+    async () => {}
+  )
+
+  /**
+   * Process the next breakdown request from the queue
+   */
+  const processNextInQueue = useCallback(async (): Promise<void> => {
+    // Check if already processing
+    if (isBreakdownInProgress()) {
+      return
+    }
+
+    const currentQueue = stateRef.current.breakdownQueue
+    if (currentQueue.length === 0) return
+
+    // Get the next request from the queue
+    const [nextRequest, ...remainingQueue] = currentQueue
+
+    console.log(`[BreakdownFlow] Processing queued breakdown for "${nextRequest.goal.title}" (${remainingQueue.length} remaining in queue)`)
+
+    // Update state to remove the processed request from queue
+    setState((prev) => ({
+      ...prev,
+      breakdownQueue: remainingQueue
+    }))
+
+    // Process the breakdown using the ref (to avoid circular dependency)
+    await executeBreakdownRef.current(nextRequest.goal, nextRequest.options)
+  }, [isBreakdownInProgress])
+
+  // Assign to ref so scheduleNextQueueItem can use it
+  processNextInQueueRef.current = processNextInQueue
+
+  /**
+   * Execute a breakdown (internal function that does the actual work)
+   */
+  const executeBreakdown = useCallback(
     async (goal: Goal, options: StartBreakdownOptions): Promise<void> => {
       const { ancestors = [], additionalContext, userId, onComplete } = options
 
@@ -436,8 +531,9 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
         breakdownState: null
       }
 
-      // Set initial state
-      setState({
+      // Set initial state (preserve queue)
+      setState((prev) => ({
+        ...prev,
         status: 'breaking_down',
         goal,
         parentChain,
@@ -445,8 +541,10 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
         breakdownType: null,
         message: 'Analyzing your goal...',
         error: null,
-        clarificationRound: 0
-      })
+        clarificationRound: 0,
+        pendingClarifications: [],
+        currentClarificationIndex: 0
+      }))
 
       try {
         // Mark goal as breaking down in database
@@ -483,9 +581,38 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
           success: false,
           error: errorMessage
         })
+
+        // Process next in queue after failure
+        scheduleNextQueueItem()
       }
     },
-    [processResult]
+    [processResult, scheduleNextQueueItem]
+  )
+
+  // Assign executeBreakdown to ref so processNextInQueue can use it
+  executeBreakdownRef.current = executeBreakdown
+
+  /**
+   * Start breaking down a goal
+   * If a breakdown is already in progress, the request will be queued
+   */
+  const startBreakdown = useCallback(
+    async (goal: Goal, options: StartBreakdownOptions): Promise<void> => {
+      // Check if a breakdown is already in progress
+      if (isBreakdownInProgress()) {
+        // Add to queue instead of interrupting
+        setState((prev) => ({
+          ...prev,
+          breakdownQueue: [...prev.breakdownQueue, { goal, options }]
+        }))
+        console.log(`[BreakdownFlow] Queued breakdown for "${goal.title}" (queue size: ${stateRef.current.breakdownQueue.length + 1})`)
+        return
+      }
+
+      // No breakdown in progress, execute immediately
+      await executeBreakdown(goal, options)
+    },
+    [isBreakdownInProgress, executeBreakdown]
   )
 
   /**
@@ -614,6 +741,8 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
                 currentClarificationIndex: 0
               }))
               context.onComplete?.({ success: true })
+              // Process next item in queue after completion
+              scheduleNextQueueItem()
               return
             } else if (retryResult.clarification_state && retryResult.clarification_state.questions) {
               // Still needs more clarification - show the modal
@@ -649,6 +778,8 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
             currentClarificationIndex: 0
           }))
           context.onComplete?.({ success: true })
+          // Process next item in queue after completion
+          scheduleNextQueueItem()
           return
         }
 
@@ -671,9 +802,11 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
           success: false,
           error: errorMessage
         })
+        // Process next item in queue after failure
+        scheduleNextQueueItem()
       }
     },
-    [state.goal, state.parentChain, state.clarificationRound, processResult]
+    [state.goal, state.parentChain, state.clarificationRound, processResult, scheduleNextQueueItem]
   )
 
   /**
@@ -682,13 +815,19 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
   const showClarificationModal =
     state.status === 'awaiting_clarification' && state.questions !== null
 
+  /**
+   * Number of breakdown requests waiting in the queue
+   */
+  const queueSize = state.breakdownQueue.length
+
   return {
     state,
     startBreakdown,
     submitAnswers,
     cancel,
     reset,
-    showClarificationModal
+    showClarificationModal,
+    queueSize
   }
 }
 

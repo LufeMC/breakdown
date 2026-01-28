@@ -368,18 +368,16 @@ function DateFilterButtons({ selectedFilter, onSelect }: DateFilterButtonsProps)
         const isSelected = selectedFilter === option.value
         const isFirst = index === 0
         const isLast = index === DATE_FILTER_OPTIONS.length - 1
-        
+
         return (
           <button
             key={option.value}
             onClick={() => onSelect(option.value)}
-            className={`px-3 py-2 font-body text-sm transition-colors ${
-              isSelected
+            className={`px-3 py-2 font-body text-sm transition-colors ${isSelected
                 ? 'bg-lavender-100 text-lavender-400 font-medium'
                 : 'text-gray-600 hover:bg-lavender-50'
-            } ${!isFirst ? 'border-l border-lavender-200' : ''} ${
-              isFirst ? 'rounded-l-lg' : ''
-            } ${isLast ? 'rounded-r-lg' : ''}`}
+              } ${!isFirst ? 'border-l border-lavender-200' : ''} ${isFirst ? 'rounded-l-lg' : ''
+              } ${isLast ? 'rounded-r-lg' : ''}`}
           >
             {option.label}
           </button>
@@ -624,7 +622,7 @@ function KanbanColumn({
   tasks
 }: KanbanColumnProps): React.JSX.Element {
   const ringColor = config.status === 'todo' ? 'ring-lavender-300' : 'ring-mint-300'
-  
+
   return (
     <div
       className={`rounded-2xl ${config.bgColor} p-4 min-h-[400px] flex flex-col`}
@@ -695,7 +693,7 @@ function InProgressColumn({ getTasksByStatus }: InProgressColumnProps): React.JS
                   {tasks.length}
                 </span>
               </div>
-              
+
               {/* Sub-section Droppable Content */}
               <DroppableColumnContent
                 status={section.status}
@@ -1007,8 +1005,8 @@ export function KanbanPage(): React.JSX.Element {
             {currentDateFilter === 'today'
               ? "No tasks due today."
               : currentDateFilter === 'tomorrow'
-              ? "No tasks due tomorrow."
-              : "No tasks found for the selected filters."}
+                ? "No tasks due tomorrow."
+                : "No tasks found for the selected filters."}
           </p>
           <button
             onClick={() => {
@@ -1036,10 +1034,10 @@ export function KanbanPage(): React.JSX.Element {
               config={TODO_CONFIG}
               tasks={getTasksByColumn('todo')}
             />
-            
+
             {/* In Progress Column with sub-sections */}
             <InProgressColumn getTasksByStatus={getTasksByColumn} />
-            
+
             {/* Complete Column */}
             <KanbanColumn
               config={COMPLETED_CONFIG}
