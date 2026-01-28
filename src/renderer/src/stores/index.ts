@@ -10,3 +10,8 @@ export {
   type ActionPlanSubstate
 } from './useActionPlansStore'
 export { useDailyStateStore, type DailyStateStoreState } from './useDailyStateStore'
+export {
+  useDailyRecommendationsStore,
+  type DailyRecommendationsState,
+  type RecommendationWithDetails
+} from './useDailyRecommendationsStore'

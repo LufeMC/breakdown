@@ -7,29 +7,15 @@
 
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import { useAuth } from '@renderer/contexts'
-import { useGoalsStore, useActionPlansStore, useDailyStateStore } from '@renderer/stores'
-import type { ActionPlanWithProgress } from '@renderer/stores/useActionPlansStore'
+import {
+  useGoalsStore,
+  useActionPlansStore,
+  useDailyStateStore,
+  useDailyRecommendationsStore
+} from '@renderer/stores'
 import type { EnergyMatch } from '@renderer/lib/agents/dailyRecommendation'
-import type { EnergyLevel, RecommendationStatus } from '@renderer/types/database'
-
-// ============================================================================
-// Types
-// ============================================================================
-
-/**
- * A recommendation for display in My Day view
- */
-interface DisplayRecommendation {
-  id: string
-  actionPlanId: string
-  actionPlan: ActionPlanWithProgress
-  reason: string
-  priority: number
-  energyMatch: EnergyMatch
-  estimatedMinutes: number
-  parentChain: string[]
-  status: RecommendationStatus
-}
+import type { EnergyLevel } from '@renderer/types/database'
+import type { RecommendationWithDetails } from '@renderer/stores/useDailyRecommendationsStore'
 
 // ============================================================================
 // Constants
@@ -166,7 +152,7 @@ function RecommendationCard({
   onHide,
   isProcessing
 }: {
-  recommendation: DisplayRecommendation
+  recommendation: RecommendationWithDetails
   onStart: () => void
   onNotToday: () => void
   onHide: () => void
@@ -315,6 +301,51 @@ function RefreshButton({
   )
 }
 
+/**
+ * AI Summary banner
+ */
+function AISummaryBanner({ summary }: { summary: string }): React.JSX.Element {
+  return (
+    <div className="bg-gradient-to-r from-lavender-100 to-sky-100 rounded-2xl p-4 mb-6">
+      <div className="flex items-start gap-3">
+        <span className="text-2xl">✨</span>
+        <div>
+          <p className="font-body text-sm text-lavender-400 leading-relaxed">{summary}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Error message component
+ */
+function ErrorMessage({
+  message,
+  onRetry
+}: {
+  message: string
+  onRetry: () => void
+}): React.JSX.Element {
+  return (
+    <div className="bg-coral-50 border border-coral-100 rounded-2xl p-6 text-center">
+      <div className="w-12 h-12 rounded-full bg-coral-100 flex items-center justify-center mx-auto mb-4">
+        <span className="text-xl">⚠️</span>
+      </div>
+      <h3 className="font-heading text-lg font-semibold text-coral-300 mb-2">
+        Couldn&apos;t load recommendations
+      </h3>
+      <p className="font-body text-sm text-coral-200 mb-4">{message}</p>
+      <button
+        onClick={onRetry}
+        className="px-4 py-2 bg-coral-200 hover:bg-coral-300 text-white font-medium rounded-lg transition-colors text-sm"
+      >
+        Try Again
+      </button>
+    </div>
+  )
+}
+
 // ============================================================================
 // Main Component
 // ============================================================================
@@ -328,14 +359,25 @@ export function MyDayPage(): React.JSX.Element {
   const { fetchGoals, getAncestors } = useGoalsStore()
   const { actionPlans, isLoading: isLoadingPlans, fetchActionPlans } = useActionPlansStore()
   const { energyLevel, isLoading: isLoadingEnergy } = useDailyStateStore()
+  const {
+    recommendations,
+    summary,
+    isLoading: isLoadingRecs,
+    isGenerating,
+    isUpdatingStatus,
+    error,
+    fetchTodayRecommendations,
+    generateRecommendations,
+    updateRecommendationStatus,
+    clearError
+  } = useDailyRecommendationsStore()
 
   // Local state
-  const [recommendations, setRecommendations] = useState<DisplayRecommendation[]>([])
-  const [isLoadingRecommendations, setIsLoadingRecommendations] = useState(false)
   const [isProcessing, setIsProcessing] = useState<string | null>(null)
-  const [hasLoadedInitial, setHasLoadedInitial] = useState(false)
+  const [hasInitialized, setHasInitialized] = useState(false)
+  const [needsGeneration, setNeedsGeneration] = useState(false)
 
-  // Fetch data on mount
+  // Fetch base data on mount
   useEffect(() => {
     if (user?.id) {
       fetchGoals(user.id)
@@ -343,207 +385,133 @@ export function MyDayPage(): React.JSX.Element {
     }
   }, [user?.id, fetchGoals, fetchActionPlans])
 
-  // Build display recommendations from action plans
-  // For now, this creates mock recommendations from active action plans
-  // Real recommendations will come from Agent 3 in US-048
-  const buildMockRecommendations = useCallback(() => {
-    if (!energyLevel || actionPlans.length === 0) {
-      setRecommendations([])
-      setHasLoadedInitial(true)
-      return
-    }
-
-    setIsLoadingRecommendations(true)
-
-    // Filter to non-completed action plans
-    const activePlans = actionPlans.filter((p) => p.kanban_status !== 'completed')
-
-    if (activePlans.length === 0) {
-      setRecommendations([])
-      setIsLoadingRecommendations(false)
-      setHasLoadedInitial(true)
-      return
-    }
-
-    // Build mock recommendations (limit to 5)
-    // Sort by: deadline proximity, then progress (almost done first)
-    const sorted = [...activePlans].sort((a, b) => {
-      // Prioritize items with deadlines
-      const aDeadline = a.goal.deadline ? new Date(a.goal.deadline).getTime() : Infinity
-      const bDeadline = b.goal.deadline ? new Date(b.goal.deadline).getTime() : Infinity
-
-      if (aDeadline !== bDeadline) {
-        return aDeadline - bDeadline
-      }
-
-      // Then by progress (higher progress = higher priority to finish)
-      return b.progress - a.progress
-    })
-
-    const top5 = sorted.slice(0, 5)
-
-    const mockRecs: DisplayRecommendation[] = top5.map((plan, index) => {
-      // Build parent chain from ancestors
-      const ancestors = getAncestors(plan.goal_id)
-      const parentChain = ancestors.map((a) => a.title)
-
-      // Calculate remaining minutes
-      let remainingMinutes = 0
-      for (const phase of plan.phases) {
-        for (const task of phase.tasks) {
-          if (task.status !== 'completed') {
-            remainingMinutes += task.estimated_minutes
-          }
-        }
-      }
-
-      // Determine energy match based on plan's average task energy
-      let energyMatch: EnergyMatch = 'good'
-      const taskEnergies = plan.phases.flatMap((p) =>
-        p.tasks.filter((t) => t.status !== 'completed').map((t) => t.energy_required)
-      )
-      if (taskEnergies.length > 0) {
-        const highCount = taskEnergies.filter((e) => e === 'high').length
-        const mediumCount = taskEnergies.filter((e) => e === 'medium').length
-        const avgEnergy =
-          highCount > taskEnergies.length / 2
-            ? 'high'
-            : mediumCount > taskEnergies.length / 2
-              ? 'medium'
-              : 'low'
-
-        // Compare with user's energy
-        if (avgEnergy === energyLevel) {
-          energyMatch = 'good'
-        } else if (
-          (energyLevel === 'high' && avgEnergy !== 'high') ||
-          (energyLevel === 'medium' && avgEnergy === 'low')
-        ) {
-          energyMatch = 'good' // User has more energy than needed
-        } else if (
-          (energyLevel === 'medium' && avgEnergy === 'high') ||
-          (energyLevel === 'low' && avgEnergy === 'medium')
-        ) {
-          energyMatch = 'okay'
-        } else {
-          energyMatch = 'stretch'
-        }
-      }
-
-      // Generate a reason based on plan state
-      let reason = ''
-      if (plan.goal.deadline) {
-        const daysUntil = Math.ceil(
-          (new Date(plan.goal.deadline).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
-        )
-        if (daysUntil < 0) {
-          reason = `Overdue! This was due ${Math.abs(daysUntil)} day${Math.abs(daysUntil) !== 1 ? 's' : ''} ago.`
-        } else if (daysUntil === 0) {
-          reason = 'Due today! Time to finish this one.'
-        } else if (daysUntil === 1) {
-          reason = 'Due tomorrow. Good time to make progress.'
-        } else if (daysUntil <= 3) {
-          reason = `Due in ${daysUntil} days. Stay on track!`
-        } else if (plan.progress >= 67) {
-          reason = `${plan.progress}% complete - so close to finishing!`
-        } else {
-          reason = `Deadline in ${daysUntil} days. Matches your ${energyLevel} energy today.`
-        }
-      } else if (plan.progress >= 67) {
-        reason = `${plan.progress}% complete - let's finish this one!`
-      } else if (plan.progress >= 34) {
-        reason = `Good momentum at ${plan.progress}% - keep it going!`
-      } else if (plan.progress > 0) {
-        reason = `Just started (${plan.progress}%) - continue building momentum.`
-      } else {
-        reason = `Fresh start! Matches your ${energyLevel} energy level.`
-      }
-
-      return {
-        id: `rec-${plan.id}`,
-        actionPlanId: plan.id,
-        actionPlan: plan,
-        reason,
-        priority: index + 1,
-        energyMatch,
-        estimatedMinutes: remainingMinutes,
-        parentChain,
-        status: 'pending' as RecommendationStatus
-      }
-    })
-
-    setRecommendations(mockRecs)
-    setIsLoadingRecommendations(false)
-    setHasLoadedInitial(true)
-  }, [actionPlans, energyLevel, getAncestors])
-
-  // Build recommendations when data changes
+  // Try to fetch existing recommendations first, then generate if needed
   useEffect(() => {
-    if (!isLoadingPlans && !isLoadingEnergy && actionPlans.length > 0) {
-      buildMockRecommendations()
-    } else if (!isLoadingPlans && !isLoadingEnergy && actionPlans.length === 0) {
-      setHasLoadedInitial(true)
+    async function initializeRecommendations() {
+      if (
+        !user?.id ||
+        !energyLevel ||
+        isLoadingPlans ||
+        isLoadingEnergy ||
+        hasInitialized ||
+        actionPlans.length === 0
+      ) {
+        return
+      }
+
+      setHasInitialized(true)
+
+      // First, try to fetch existing recommendations
+      await fetchTodayRecommendations(user.id, actionPlans, getAncestors)
+
+      // Check if we have any recommendations after fetching
+      const { recommendations: existingRecs } = useDailyRecommendationsStore.getState()
+      if (existingRecs.length === 0) {
+        // No existing recommendations - mark for generation
+        setNeedsGeneration(true)
+      }
     }
-  }, [actionPlans, energyLevel, isLoadingPlans, isLoadingEnergy, buildMockRecommendations])
+
+    initializeRecommendations()
+  }, [
+    user?.id,
+    energyLevel,
+    actionPlans,
+    isLoadingPlans,
+    isLoadingEnergy,
+    hasInitialized,
+    fetchTodayRecommendations,
+    getAncestors
+  ])
+
+  // Generate recommendations if needed
+  useEffect(() => {
+    async function generate() {
+      if (!needsGeneration || !user?.id || !energyLevel || isGenerating) {
+        return
+      }
+
+      setNeedsGeneration(false)
+
+      try {
+        await generateRecommendations(user.id, energyLevel, actionPlans, getAncestors)
+      } catch (err) {
+        console.error('Failed to generate recommendations:', err)
+      }
+    }
+
+    generate()
+  }, [needsGeneration, user?.id, energyLevel, actionPlans, isGenerating, generateRecommendations, getAncestors])
+
+  // Mark as initialized if no action plans (can't generate recommendations)
+  useEffect(() => {
+    if (!isLoadingPlans && !isLoadingEnergy && actionPlans.length === 0 && !hasInitialized) {
+      setHasInitialized(true)
+    }
+  }, [isLoadingPlans, isLoadingEnergy, actionPlans.length, hasInitialized])
 
   // Handlers
-  const handleRefresh = useCallback(() => {
-    buildMockRecommendations()
-  }, [buildMockRecommendations])
+  const handleRefresh = useCallback(async () => {
+    if (!user?.id || !energyLevel) return
+
+    clearError()
+    try {
+      await generateRecommendations(user.id, energyLevel, actionPlans, getAncestors)
+    } catch (err) {
+      console.error('Failed to refresh recommendations:', err)
+    }
+  }, [user?.id, energyLevel, actionPlans, generateRecommendations, getAncestors, clearError])
 
   const handleStart = useCallback(
     async (recId: string, actionPlanId: string) => {
       setIsProcessing(recId)
       try {
+        // Update recommendation status to accepted
+        await updateRecommendationStatus(recId, 'accepted')
+
         // Move action plan to in_progress
         const { updateActionPlanStatus } = useActionPlansStore.getState()
         await updateActionPlanStatus(actionPlanId, 'in_progress')
-
-        // Remove from recommendations
-        setRecommendations((prev) => prev.filter((r) => r.id !== recId))
-
-        // Re-prioritize remaining recommendations
-        setRecommendations((prev) =>
-          prev.map((r, idx) => ({
-            ...r,
-            priority: idx + 1
-          }))
-        )
-      } catch (error) {
-        console.error('Failed to start action plan:', error)
+      } catch (err) {
+        console.error('Failed to start action plan:', err)
       } finally {
         setIsProcessing(null)
       }
     },
-    []
+    [updateRecommendationStatus]
   )
 
-  const handleNotToday = useCallback((recId: string) => {
-    // Remove from today's recommendations (dismiss)
-    setRecommendations((prev) => {
-      const filtered = prev.filter((r) => r.id !== recId)
-      // Re-prioritize
-      return filtered.map((r, idx) => ({
-        ...r,
-        priority: idx + 1
-      }))
-    })
-  }, [])
+  const handleNotToday = useCallback(
+    async (recId: string) => {
+      setIsProcessing(recId)
+      try {
+        await updateRecommendationStatus(recId, 'dismissed')
+      } catch (err) {
+        console.error('Failed to dismiss recommendation:', err)
+      } finally {
+        setIsProcessing(null)
+      }
+    },
+    [updateRecommendationStatus]
+  )
 
-  const handleHide = useCallback((recId: string) => {
-    // Hide from future recommendations
-    // For now just removes from list, real implementation will mark as 'hidden' in DB
-    setRecommendations((prev) => {
-      const filtered = prev.filter((r) => r.id !== recId)
-      return filtered.map((r, idx) => ({
-        ...r,
-        priority: idx + 1
-      }))
-    })
-  }, [])
+  const handleHide = useCallback(
+    async (recId: string) => {
+      setIsProcessing(recId)
+      try {
+        await updateRecommendationStatus(recId, 'hidden')
+      } catch (err) {
+        console.error('Failed to hide recommendation:', err)
+      } finally {
+        setIsProcessing(null)
+      }
+    },
+    [updateRecommendationStatus]
+  )
 
   // Derived state
-  const isLoading = isLoadingPlans || isLoadingEnergy || (isLoadingRecommendations && !hasLoadedInitial)
+  const isLoading =
+    isLoadingPlans || isLoadingEnergy || isLoadingRecs || (isGenerating && recommendations.length === 0)
   const hasRecommendations = recommendations.length > 0
   const hasActivePlans = useMemo(
     () => actionPlans.filter((p) => p.kanban_status !== 'completed').length > 0,
@@ -569,7 +537,7 @@ export function MyDayPage(): React.JSX.Element {
             </p>
           </div>
           {hasActivePlans && energyLevel && (
-            <RefreshButton onClick={handleRefresh} isLoading={isLoadingRecommendations} />
+            <RefreshButton onClick={handleRefresh} isLoading={isGenerating} />
           )}
         </div>
 
@@ -580,6 +548,8 @@ export function MyDayPage(): React.JSX.Element {
             <RecommendationSkeleton />
             <RecommendationSkeleton />
           </div>
+        ) : error ? (
+          <ErrorMessage message={error} onRetry={handleRefresh} />
         ) : !energyLevel ? (
           <div className="bg-white rounded-2xl shadow-soft p-6 text-center">
             <div className="w-16 h-16 rounded-full bg-peach-100 flex items-center justify-center mx-auto mb-4">
@@ -596,14 +566,18 @@ export function MyDayPage(): React.JSX.Element {
           <EmptyState />
         ) : (
           <div className="space-y-4">
+            {/* AI Summary */}
+            {summary && <AISummaryBanner summary={summary} />}
+
+            {/* Recommendation Cards */}
             {recommendations.map((rec) => (
               <RecommendationCard
                 key={rec.id}
                 recommendation={rec}
-                onStart={() => handleStart(rec.id, rec.actionPlanId)}
+                onStart={() => handleStart(rec.id, rec.action_plan_id)}
                 onNotToday={() => handleNotToday(rec.id)}
                 onHide={() => handleHide(rec.id)}
-                isProcessing={isProcessing === rec.id}
+                isProcessing={isProcessing === rec.id || isUpdatingStatus === rec.id}
               />
             ))}
           </div>
