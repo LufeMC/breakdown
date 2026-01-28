@@ -25,3 +25,6 @@ export type { GoalTreeViewProps } from './GoalTreeView'
 
 export { KanbanCard } from './KanbanCard'
 export type { KanbanCardProps } from './KanbanCard'
+
+export { EnergySelector, EnergySelectorModal } from './EnergySelector'
+export type { EnergySelectorProps, EnergySelectorModalProps } from './EnergySelector'

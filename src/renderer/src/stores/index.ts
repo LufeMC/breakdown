@@ -9,3 +9,4 @@ export {
   type ActionPlanWithProgress,
   type ActionPlanSubstate
 } from './useActionPlansStore'
+export { useDailyStateStore, type DailyStateStoreState } from './useDailyStateStore'

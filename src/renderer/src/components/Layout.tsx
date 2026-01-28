@@ -8,11 +8,12 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth, useBreakdownContext } from '@renderer/contexts'
-import { useGoalsStore } from '@renderer/stores'
+import { useGoalsStore, useDailyStateStore } from '@renderer/stores'
 import { GoalCreationModal } from './GoalCreationModal'
 import { BreakdownToast } from './Toast'
+import { EnergySelectorModal } from './EnergySelector'
 import type { GoalFormData } from './GoalCreationModal'
-import type { GoalInsert } from '@renderer/types/database'
+import type { GoalInsert, EnergyLevel } from '@renderer/types/database'
 
 // ============================================================================
 // Types
@@ -296,17 +297,28 @@ export function Layout({ children }: LayoutProps): React.JSX.Element {
   const location = useLocation()
   const { startBreakdown, state: breakdownState, reset: resetBreakdown } = useBreakdownContext()
   const { createGoal, addGoals } = useGoalsStore()
+  const {
+    energyLevel,
+    isSaving: isSavingEnergy,
+    fetchTodayState,
+    setEnergyLevel
+  } = useDailyStateStore()
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [isGoalModalOpen, setIsGoalModalOpen] = useState(false)
   const [isCreatingGoal, setIsCreatingGoal] = useState(false)
+  const [isEnergySelectorOpen, setIsEnergySelectorOpen] = useState(false)
 
   // Toast state for breakdown progress
   const [toastVisible, setToastVisible] = useState(false)
   const [toastMessage, setToastMessage] = useState('')
 
-  // TODO: Get energy level from daily_states store when implemented
-  const energyLevel: 'low' | 'medium' | 'high' | null = null
+  // Fetch today's energy state on mount
+  useEffect(() => {
+    if (user) {
+      fetchTodayState(user.id)
+    }
+  }, [user, fetchTodayState])
 
   // Determine toast states from breakdown status
   const isBreakdownLoading = ['breaking_down', 'processing_answers', 'saving'].includes(breakdownState.status)
@@ -350,8 +362,16 @@ export function Layout({ children }: LayoutProps): React.JSX.Element {
   }
 
   const handleEnergyClick = () => {
-    // TODO: Open energy selector modal when implemented
-    console.log('Energy selector clicked')
+    setIsEnergySelectorOpen(true)
+  }
+
+  const handleEnergySelect = async (level: EnergyLevel) => {
+    if (!user) return
+    await setEnergyLevel(user.id, level)
+  }
+
+  const handleEnergySelectorClose = () => {
+    setIsEnergySelectorOpen(false)
   }
 
   const handleOpenGoalModal = () => {
@@ -569,6 +589,14 @@ export function Layout({ children }: LayoutProps): React.JSX.Element {
         isSuccess={isBreakdownSuccess}
         isError={isBreakdownError}
         onDismiss={handleDismissToast}
+      />
+
+      {/* Energy Selector Modal */}
+      <EnergySelectorModal
+        isOpen={isEnergySelectorOpen}
+        onClose={handleEnergySelectorClose}
+        onSelect={handleEnergySelect}
+        isSaving={isSavingEnergy}
       />
     </div>
   )
