@@ -17,6 +17,9 @@ export type { GoalCreationModalProps, GoalFormData } from './GoalCreationModal'
 export { GoalEditModal } from './GoalEditModal'
 export type { GoalEditModalProps, GoalEditData } from './GoalEditModal'
 
+export { GoalDeleteModal } from './GoalDeleteModal'
+export type { GoalDeleteModalProps } from './GoalDeleteModal'
+
 export { Toast, BreakdownToast } from './Toast'
 export type { ToastProps, ToastType, BreakdownToastProps } from './Toast'
 

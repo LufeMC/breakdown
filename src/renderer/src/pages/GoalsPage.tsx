@@ -11,8 +11,8 @@
 import { useEffect, useState } from 'react'
 import { useAuth, useBreakdownContext } from '@renderer/contexts'
 import { useGoalsStore } from '@renderer/stores'
-import { GoalCard, GoalTreeView, GoalEditModal } from '@renderer/components'
-import type { GoalEditData } from '@renderer/components'
+import { GoalCard, GoalTreeView, GoalEditModal, GoalDeleteModal, Toast } from '@renderer/components'
+import type { GoalEditData, ToastType } from '@renderer/components'
 import type { Goal, GoalHorizon } from '@renderer/types/database'
 import { deleteChildGoals } from '@renderer/lib/breakdown/database'
 
@@ -153,7 +153,7 @@ function LoadingSkeleton(): React.JSX.Element {
 
 export function GoalsPage(): React.JSX.Element {
   const { user } = useAuth()
-  const { isLoading, error, fetchGoals, getGoalsByHorizon, getGoalHierarchy, updateGoal, getAncestors } = useGoalsStore()
+  const { isLoading, error, fetchGoals, getGoalsByHorizon, getGoalHierarchy, updateGoal, deleteGoal, getAncestors } = useGoalsStore()
   const { startBreakdown } = useBreakdownContext()
   const [viewMode, setViewMode] = useState<ViewMode>('horizon')
   const [activeTab, setActiveTab] = useState<GoalHorizon>('daily')
@@ -162,6 +162,14 @@ export function GoalsPage(): React.JSX.Element {
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [isSavingEdit, setIsSavingEdit] = useState(false)
+
+  // Delete modal state
+  const [deletingGoal, setDeletingGoal] = useState<Goal | null>(null)
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  // Toast state
+  const [toast, setToast] = useState<{ message: string; type: ToastType } | null>(null)
 
   // Fetch goals on mount
   useEffect(() => {
@@ -189,6 +197,33 @@ export function GoalsPage(): React.JSX.Element {
   const handleCloseEditModal = (): void => {
     setIsEditModalOpen(false)
     setEditingGoal(null)
+  }
+
+  // Handle opening the delete modal
+  const handleDeleteGoal = (goal: Goal): void => {
+    setDeletingGoal(goal)
+    setIsDeleteModalOpen(true)
+  }
+
+  // Handle closing the delete modal
+  const handleCloseDeleteModal = (): void => {
+    setIsDeleteModalOpen(false)
+    setDeletingGoal(null)
+  }
+
+  // Handle confirming goal deletion
+  const handleConfirmDelete = async (goalId: string): Promise<void> => {
+    setIsDeleting(true)
+    try {
+      await deleteGoal(goalId)
+      handleCloseDeleteModal()
+      setToast({ message: 'Goal deleted successfully', type: 'success' })
+    } catch (err) {
+      console.error('Failed to delete goal:', err)
+      setToast({ message: 'Failed to delete goal', type: 'error' })
+    } finally {
+      setIsDeleting(false)
+    }
   }
 
   // Handle saving goal edits
@@ -337,7 +372,7 @@ export function GoalsPage(): React.JSX.Element {
             ) : (
               <div className="space-y-3">
                 {filteredGoals.map((goal) => (
-                  <GoalCard key={goal.id} goal={goal} onEdit={handleEditGoal} />
+                  <GoalCard key={goal.id} goal={goal} onEdit={handleEditGoal} onDelete={handleDeleteGoal} />
                 ))}
               </div>
             )}
@@ -347,7 +382,7 @@ export function GoalsPage(): React.JSX.Element {
 
       {/* Tree View */}
       {viewMode === 'tree' && (
-        <GoalTreeView hierarchy={goalHierarchy} isLoading={isLoading} onEdit={handleEditGoal} />
+        <GoalTreeView hierarchy={goalHierarchy} isLoading={isLoading} onEdit={handleEditGoal} onDelete={handleDeleteGoal} />
       )}
 
       {/* Goal Edit Modal */}
@@ -357,6 +392,23 @@ export function GoalsPage(): React.JSX.Element {
         onClose={handleCloseEditModal}
         onSave={handleSaveGoalEdit}
         isLoading={isSavingEdit}
+      />
+
+      {/* Goal Delete Modal */}
+      <GoalDeleteModal
+        goal={deletingGoal}
+        isOpen={isDeleteModalOpen}
+        onClose={handleCloseDeleteModal}
+        onConfirm={handleConfirmDelete}
+        isLoading={isDeleting}
+      />
+
+      {/* Success/Error Toast */}
+      <Toast
+        message={toast?.message || ''}
+        type={toast?.type}
+        isVisible={toast !== null}
+        onDismiss={() => setToast(null)}
       />
     </div>
   )

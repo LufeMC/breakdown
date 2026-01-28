@@ -20,6 +20,7 @@ export interface GoalTreeViewProps {
   hierarchy: GoalWithChildren[]
   isLoading?: boolean
   onEdit?: (goal: GoalWithChildren) => void
+  onDelete?: (goal: GoalWithChildren) => void
 }
 
 interface TreeNodeProps {
@@ -28,6 +29,7 @@ interface TreeNodeProps {
   expandedNodes: Set<string>
   toggleNode: (id: string) => void
   onEdit?: (goal: GoalWithChildren) => void
+  onDelete?: (goal: GoalWithChildren) => void
 }
 
 // ============================================================================
@@ -206,11 +208,32 @@ function EditIcon(): React.JSX.Element {
   )
 }
 
+function TrashIcon(): React.JSX.Element {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <polyline points="3 6 5 6 21 6" />
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <line x1="10" y1="11" x2="10" y2="17" />
+      <line x1="14" y1="11" x2="14" y2="17" />
+    </svg>
+  )
+}
+
 // ============================================================================
 // Tree Node Component
 // ============================================================================
 
-function TreeNode({ node, level, expandedNodes, toggleNode, onEdit }: TreeNodeProps): React.JSX.Element {
+function TreeNode({ node, level, expandedNodes, toggleNode, onEdit, onDelete }: TreeNodeProps): React.JSX.Element {
   const hasChildren = node.children.length > 0
   const isExpanded = expandedNodes.has(node.id)
   const horizonColors = HORIZON_COLORS[node.horizon]
@@ -225,6 +248,11 @@ function TreeNode({ node, level, expandedNodes, toggleNode, onEdit }: TreeNodePr
   const handleEdit = (e: React.MouseEvent): void => {
     e.stopPropagation()
     onEdit?.(node)
+  }
+
+  const handleDelete = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    onDelete?.(node)
   }
 
   return (
@@ -288,6 +316,17 @@ function TreeNode({ node, level, expandedNodes, toggleNode, onEdit }: TreeNodePr
           </button>
         )}
 
+        {/* Delete Button (hover reveal) */}
+        {onDelete && (
+          <button
+            onClick={handleDelete}
+            className="opacity-0 group-hover:opacity-100 p-1 rounded text-gray-400 hover:text-coral-300 hover:bg-coral-50 transition-all"
+            title="Delete goal"
+          >
+            <TrashIcon />
+          </button>
+        )}
+
         {/* Action Plan Link (for daily goals with ready status) */}
         {isDailyGoal && node.breakdown_status === 'ready' && (
           <Link
@@ -312,6 +351,7 @@ function TreeNode({ node, level, expandedNodes, toggleNode, onEdit }: TreeNodePr
               expandedNodes={expandedNodes}
               toggleNode={toggleNode}
               onEdit={onEdit}
+              onDelete={onDelete}
             />
           ))}
         </div>
@@ -400,7 +440,7 @@ function EmptyState(): React.JSX.Element {
 // Main Component
 // ============================================================================
 
-export function GoalTreeView({ hierarchy, isLoading, onEdit }: GoalTreeViewProps): React.JSX.Element {
+export function GoalTreeView({ hierarchy, isLoading, onEdit, onDelete }: GoalTreeViewProps): React.JSX.Element {
   // Filter to only show root nodes that are user-created (not AI generated)
   const userCreatedRoots = hierarchy.filter((goal) => !goal.is_ai_generated)
 
@@ -541,6 +581,7 @@ export function GoalTreeView({ hierarchy, isLoading, onEdit }: GoalTreeViewProps
             expandedNodes={expandedNodes}
             toggleNode={toggleNode}
             onEdit={onEdit}
+            onDelete={onDelete}
           />
         ))}
       </div>
