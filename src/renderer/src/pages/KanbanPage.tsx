@@ -5,9 +5,21 @@
  * To-do, In Progress, and Complete.
  * Shows count badges on each column header.
  * Uses pastel design system colors.
+ * Supports drag-and-drop between columns and swimlanes.
  */
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import {
+  DndContext,
+  DragOverlay,
+  useSensor,
+  useSensors,
+  PointerSensor,
+  KeyboardSensor,
+  useDroppable,
+  type DragEndEvent,
+  type DragStartEvent
+} from '@dnd-kit/core'
 import { useAuth } from '@renderer/contexts'
 import { useActionPlansStore } from '@renderer/stores'
 import { KanbanCard } from '@renderer/components'
@@ -202,8 +214,24 @@ interface SwimlaneProps {
 }
 
 function Swimlane({ config, actionPlans }: SwimlaneProps): React.JSX.Element {
+  // Make swimlane a drop target - drops to in_progress with specific substate indication
+  const { isOver, setNodeRef } = useDroppable({
+    id: `swimlane-${config.substate}`,
+    data: {
+      type: 'swimlane',
+      status: 'in_progress' as KanbanStatus,
+      substate: config.substate
+    }
+  })
+
+  // Highlight effect when dragging over
+  const highlightClass = isOver ? 'ring-2 ring-sky-300 ring-opacity-50 bg-sky-100/80' : ''
+
   return (
-    <div className={`rounded-xl ${config.bgColor} p-3 mb-3 last:mb-0`}>
+    <div
+      ref={setNodeRef}
+      className={`rounded-xl ${config.bgColor} p-3 mb-3 last:mb-0 transition-all duration-200 ${highlightClass}`}
+    >
       {/* Swimlane Header */}
       <div
         className={`rounded-lg ${config.headerBgColor} px-3 py-2 mb-3 flex items-center justify-between`}
@@ -224,17 +252,60 @@ function Swimlane({ config, actionPlans }: SwimlaneProps): React.JSX.Element {
       </div>
 
       {/* Cards in swimlane */}
-      <div className="space-y-2">
+      <div className="space-y-2 min-h-[40px]">
         {actionPlans.length === 0 ? (
           <div className="text-center py-2">
             <p className={`font-body text-xs ${config.textColor} opacity-50`}>
-              No items
+              {isOver ? 'Drop here' : 'No items'}
             </p>
           </div>
         ) : (
           actionPlans.map((plan) => <KanbanCard key={plan.id} actionPlan={plan} />)
         )}
       </div>
+    </div>
+  )
+}
+
+// ============================================================================
+// Droppable Column Content Component (for non-swimlane columns)
+// ============================================================================
+
+interface DroppableColumnContentProps {
+  status: KanbanStatus
+  actionPlans: ActionPlanWithProgress[]
+  borderColor: string
+}
+
+function DroppableColumnContent({
+  status,
+  actionPlans,
+  borderColor
+}: DroppableColumnContentProps): React.JSX.Element {
+  const { isOver, setNodeRef } = useDroppable({
+    id: `column-${status}`,
+    data: {
+      type: 'column',
+      status
+    }
+  })
+
+  // Highlight effect when dragging over
+  const highlightClass = isOver ? `ring-2 ${borderColor} ring-opacity-50` : ''
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={`flex-1 space-y-3 min-h-[200px] rounded-xl p-2 transition-all duration-200 ${highlightClass}`}
+    >
+      {actionPlans.length === 0 && isOver && (
+        <div className="text-center py-8">
+          <p className="font-body text-sm text-gray-400">Drop here</p>
+        </div>
+      )}
+      {actionPlans.map((plan) => (
+        <KanbanCard key={plan.id} actionPlan={plan} />
+      ))}
     </div>
   )
 }
@@ -292,12 +363,12 @@ function KanbanColumn({
           })}
         </div>
       ) : (
-        /* Regular cards for other columns */
-        <div className="flex-1 space-y-3">
-          {actionPlans.map((plan) => (
-            <KanbanCard key={plan.id} actionPlan={plan} />
-          ))}
-        </div>
+        /* Droppable content for non-swimlane columns */
+        <DroppableColumnContent
+          status={config.status}
+          actionPlans={actionPlans}
+          borderColor={`ring-${config.status === 'todo' ? 'lavender' : 'mint'}-300`}
+        />
       )}
     </div>
   )
@@ -315,8 +386,23 @@ export function KanbanPage(): React.JSX.Element {
     error,
     fetchActionPlans,
     getActionPlansByStatus,
-    getActionPlansBySubstate
+    getActionPlansBySubstate,
+    getActionPlanById,
+    updateActionPlanStatus
   } = useActionPlansStore()
+
+  // Track actively dragging item for overlay
+  const [activeId, setActiveId] = useState<string | null>(null)
+
+  // Configure sensors for drag detection
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8 // 8px movement required before drag starts
+      }
+    }),
+    useSensor(KeyboardSensor)
+  )
 
   // Fetch action plans on mount
   useEffect(() => {
@@ -327,6 +413,53 @@ export function KanbanPage(): React.JSX.Element {
 
   // Check if there are any action plans
   const hasActionPlans = actionPlans.length > 0
+
+  // Get the active action plan for the drag overlay
+  const activeActionPlan = activeId ? getActionPlanById(activeId) : undefined
+
+  // Handle drag start - track which item is being dragged
+  const handleDragStart = (event: DragStartEvent): void => {
+    setActiveId(event.active.id as string)
+  }
+
+  // Handle drag end - update status in database
+  const handleDragEnd = async (event: DragEndEvent): Promise<void> => {
+    const { active, over } = event
+
+    setActiveId(null)
+
+    if (!over) return
+
+    const draggedPlanId = active.id as string
+    const draggedPlan = getActionPlanById(draggedPlanId)
+
+    if (!draggedPlan) return
+
+    // Determine the target status from the drop zone
+    const overData = over.data.current as
+      | { type: 'column'; status: KanbanStatus }
+      | { type: 'swimlane'; status: KanbanStatus; substate: ActionPlanSubstate }
+      | undefined
+
+    if (!overData) return
+
+    const targetStatus = overData.status
+
+    // Only update if the status actually changed
+    if (draggedPlan.kanban_status !== targetStatus) {
+      try {
+        await updateActionPlanStatus(draggedPlanId, targetStatus)
+      } catch (err) {
+        // Error handling is done in the store with rollback
+        console.error('Failed to update action plan status:', err)
+      }
+    }
+  }
+
+  // Handle drag cancel
+  const handleDragCancel = (): void => {
+    setActiveId(null)
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6">
@@ -353,20 +486,34 @@ export function KanbanPage(): React.JSX.Element {
       {/* Empty State */}
       {!isLoading && !hasActionPlans && <EmptyState />}
 
-      {/* Kanban Board */}
+      {/* Kanban Board with DnD Context */}
       {!isLoading && hasActionPlans && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {COLUMN_CONFIG.map((config) => (
-            <KanbanColumn
-              key={config.status}
-              config={config}
-              actionPlans={getActionPlansByStatus(config.status)}
-              getActionPlansBySubstate={
-                config.status === 'in_progress' ? getActionPlansBySubstate : undefined
-              }
-            />
-          ))}
-        </div>
+        <DndContext
+          sensors={sensors}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+          onDragCancel={handleDragCancel}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {COLUMN_CONFIG.map((config) => (
+              <KanbanColumn
+                key={config.status}
+                config={config}
+                actionPlans={getActionPlansByStatus(config.status)}
+                getActionPlansBySubstate={
+                  config.status === 'in_progress' ? getActionPlansBySubstate : undefined
+                }
+              />
+            ))}
+          </div>
+
+          {/* Drag Overlay - shows the card being dragged with lift effect */}
+          <DragOverlay>
+            {activeActionPlan ? (
+              <KanbanCard actionPlan={activeActionPlan} isDragOverlay />
+            ) : null}
+          </DragOverlay>
+        </DndContext>
       )}
     </div>
   )

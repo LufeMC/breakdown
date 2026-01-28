@@ -4,9 +4,13 @@
  * Displays an Action Plan card on the Kanban board.
  * Shows daily goal title, parent goal chain, task progress,
  * deadline indicator, and color-coded left border.
+ *
+ * Supports drag-and-drop functionality via @dnd-kit.
  */
 
 import { useMemo } from 'react'
+import { useDraggable } from '@dnd-kit/core'
+import { CSS } from '@dnd-kit/utilities'
 import { useGoalsStore } from '@renderer/stores'
 import type { ActionPlanWithProgress } from '@renderer/stores/useActionPlansStore'
 import type { Goal } from '@renderer/types/database'
@@ -18,6 +22,7 @@ import type { Goal } from '@renderer/types/database'
 export interface KanbanCardProps {
   actionPlan: ActionPlanWithProgress
   onClick?: (actionPlan: ActionPlanWithProgress) => void
+  isDragOverlay?: boolean
 }
 
 // ============================================================================
@@ -134,6 +139,7 @@ function getQuarterlyColor(goalId: string): string {
  * - Deadline indicator if within 7 days
  * - Left border colored by root quarterly goal
  * - Soft shadow and rounded corners
+ * - Draggable with lift shadow effect
  *
  * @example
  * ```tsx
@@ -143,8 +149,17 @@ function getQuarterlyColor(goalId: string): string {
  * />
  * ```
  */
-export function KanbanCard({ actionPlan, onClick }: KanbanCardProps): React.JSX.Element {
+export function KanbanCard({ actionPlan, onClick, isDragOverlay }: KanbanCardProps): React.JSX.Element {
   const { getAncestors } = useGoalsStore()
+
+  // Draggable hook
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: actionPlan.id,
+    data: {
+      type: 'action-plan',
+      actionPlan
+    }
+  })
 
   // Get the ancestor chain for this action plan's goal
   const ancestors = useMemo(() => {
@@ -171,23 +186,43 @@ export function KanbanCard({ actionPlan, onClick }: KanbanCardProps): React.JSX.
   const deadlineDisplay = formatDeadline(actionPlan.goal.deadline)
   const deadlineStyle = getDeadlineStyle(actionPlan.goal.deadline)
 
-  // Handle click
+  // Handle click (only trigger if not dragging)
   const handleClick = (): void => {
-    onClick?.(actionPlan)
+    if (!isDragging) {
+      onClick?.(actionPlan)
+    }
   }
+
+  // Style for drag transform
+  const style = {
+    transform: CSS.Translate.toString(transform),
+    opacity: isDragging ? 0.5 : 1,
+    cursor: isDragging ? 'grabbing' : 'grab'
+  }
+
+  // Additional classes for drag state
+  const dragClasses = isDragOverlay
+    ? 'shadow-soft-lg scale-105 rotate-2 z-50'
+    : isDragging
+      ? 'shadow-none'
+      : 'hover:shadow-soft-md'
 
   return (
     <div
-      className={`bg-white rounded-xl shadow-soft p-4 border-l-4 ${borderColor} hover:shadow-soft-md transition-shadow duration-200 cursor-pointer`}
+      ref={setNodeRef}
+      style={style}
+      className={`bg-white rounded-xl shadow-soft p-4 border-l-4 ${borderColor} ${dragClasses} transition-shadow duration-200 touch-none`}
       onClick={handleClick}
-      role="button"
-      tabIndex={0}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
           handleClick()
         }
       }}
+      {...listeners}
+      {...attributes}
+      role="button"
+      tabIndex={0}
     >
       {/* Parent goal chain */}
       {parentChainDisplay && (
