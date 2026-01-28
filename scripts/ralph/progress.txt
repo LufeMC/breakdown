@@ -857,3 +857,23 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - The store's `fetchActionPlans` is called after saving to get fully populated data with phases/tasks joined
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-27 - US-052
+- What was implemented: Created goal edit modal with all required features
+- Files changed:
+  - `src/renderer/src/components/GoalEditModal.tsx` - New modal component with form fields, validation, and regenerate option
+  - `src/renderer/src/components/GoalTreeView.tsx` - Added onEdit prop and edit button on tree nodes
+  - `src/renderer/src/components/index.ts` - Added GoalEditModal exports
+  - `src/renderer/src/lib/breakdown/database.ts` - Added deleteChildGoals helper function
+  - `src/renderer/src/pages/GoalsPage.tsx` - Integrated edit modal with both horizon and tree views
+- **Learnings for future iterations:**
+  - `GoalEditModal` follows same patterns as `GoalCreationModal`: form state, validation, loading state
+  - Prefill form using `useEffect` that watches `isOpen` and `goal` props
+  - `deleteChildGoals(parentGoalId)` deletes children only (keeps parent intact) - use for regeneration
+  - `deleteGoalWithDescendants(goalId)` deletes goal and all descendants - use for deletion
+  - Warning component uses peach colors for visibility, displays child count for context
+  - Regenerate checkbox in sky colors, only shown when hasChildren
+  - `GoalTreeView` passes onEdit through all TreeNode levels recursively
+  - Edit button uses opacity transition for hover reveal: `opacity-0 group-hover:opacity-100`
+  - Manual browser verification needed (no dev-browser skill available)
+---
