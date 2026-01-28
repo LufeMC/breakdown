@@ -11,7 +11,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth, useBreakdownContext } from '@renderer/contexts'
 import { useGoalsStore } from '@renderer/stores'
-import { GoalCard, GoalTreeView, GoalEditModal, GoalDeleteModal, RegenerateBreakdownModal, Toast, SkeletonList } from '@renderer/components'
+import { GoalCard, GoalTreeView, GoalEditModal, GoalDeleteModal, RegenerateBreakdownModal, Toast, SkeletonList, EmptyState } from '@renderer/components'
 import type { GoalEditData, ToastType } from '@renderer/components'
 import type { Goal, GoalHorizon } from '@renderer/types/database'
 import { deleteChildGoals } from '@renderer/lib/breakdown/database'
@@ -66,62 +66,18 @@ const HORIZON_TABS: HorizonTabConfig[] = [
 ]
 
 // ============================================================================
-// Empty State Component
+// Helper for horizon-specific empty state
 // ============================================================================
 
-interface EmptyStateProps {
-  horizon: GoalHorizon
+/**
+ * Map horizon to color theme for empty state
+ */
+const HORIZON_COLOR_THEME: Record<GoalHorizon, 'peach' | 'mint' | 'sky' | 'lavender'> = {
+  daily: 'peach',
+  weekly: 'mint',
+  monthly: 'sky',
+  quarterly: 'lavender'
 }
-
-function EmptyState({ horizon }: EmptyStateProps): React.JSX.Element {
-  const tabConfig = HORIZON_TABS.find((t) => t.value === horizon)
-
-  return (
-    <div className="flex flex-col items-center justify-center py-16 px-4">
-      {/* Cute illustration - simple geometric shapes */}
-      <div className="relative w-32 h-32 mb-6">
-        {/* Background circle */}
-        <div className={`absolute inset-0 rounded-full ${tabConfig?.bgColor || 'bg-lavender-100'} opacity-50`} />
-        {/* Star/sparkle decorations */}
-        <div className="absolute top-2 left-4 w-3 h-3 bg-peach-200 rounded-full animate-pulse" />
-        <div className="absolute top-6 right-6 w-2 h-2 bg-mint-200 rounded-full animate-pulse delay-100" />
-        <div className="absolute bottom-8 left-6 w-2 h-2 bg-sky-200 rounded-full animate-pulse delay-200" />
-        {/* Center icon */}
-        <div className="absolute inset-0 flex items-center justify-center">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="48"
-            height="48"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={tabConfig?.color || 'text-lavender-300'}
-          >
-            <circle cx="12" cy="12" r="10" />
-            <path d="M8 14s1.5 2 4 2 4-2 4-2" />
-            <line x1="9" y1="9" x2="9.01" y2="9" />
-            <line x1="15" y1="9" x2="15.01" y2="9" />
-          </svg>
-        </div>
-      </div>
-
-      <h3 className="font-heading text-xl font-bold text-gray-700 mb-2">
-        No {horizon} goals yet
-      </h3>
-      <p className="font-body text-gray-500 text-center max-w-sm">
-        What do you want to accomplish? Create a goal using the{' '}
-        <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-coral-100 text-coral-300 text-sm font-bold">
-          +
-        </span>{' '}
-        button above.
-      </p>
-    </div>
-  )
-}
-
 
 // ============================================================================
 // Main Component
@@ -410,7 +366,11 @@ export function GoalsPage(): React.JSX.Element {
             {isLoading ? (
               <SkeletonList variant="goal" count={3} />
             ) : filteredGoals.length === 0 ? (
-              <EmptyState horizon={activeTab} />
+              <EmptyState
+                variant="goals"
+                title={`No ${activeTab} goals yet`}
+                colorTheme={HORIZON_COLOR_THEME[activeTab]}
+              />
             ) : (
               <div className="space-y-3">
                 {filteredGoals.map((goal) => (

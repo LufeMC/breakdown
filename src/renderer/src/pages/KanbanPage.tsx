@@ -23,7 +23,7 @@ import {
 } from '@dnd-kit/core'
 import { useAuth } from '@renderer/contexts'
 import { useActionPlansStore, useGoalsStore } from '@renderer/stores'
-import { KanbanCard, KanbanBoardSkeleton } from '@renderer/components'
+import { KanbanCard, KanbanBoardSkeleton, EmptyState } from '@renderer/components'
 import { fireCascadeConfetti } from '@renderer/lib/confetti'
 import type { KanbanStatus, Goal } from '@renderer/types/database'
 import type {
@@ -402,57 +402,6 @@ function GoalFilterDropdown({
 }
 
 // ============================================================================
-// Empty State Component
-// ============================================================================
-
-function EmptyState(): React.JSX.Element {
-  return (
-    <div className="flex flex-col items-center justify-center py-12 px-4">
-      {/* Cute illustration - simple geometric shapes */}
-      <div className="relative w-32 h-32 mb-6">
-        {/* Background circle */}
-        <div className="absolute inset-0 rounded-full bg-lavender-100 opacity-50" />
-        {/* Star/sparkle decorations */}
-        <div className="absolute top-2 left-4 w-3 h-3 bg-peach-200 rounded-full animate-pulse" />
-        <div className="absolute top-6 right-6 w-2 h-2 bg-mint-200 rounded-full animate-pulse delay-100" />
-        <div className="absolute bottom-8 left-6 w-2 h-2 bg-sky-200 rounded-full animate-pulse delay-200" />
-        {/* Center icon - Kanban board */}
-        <div className="absolute inset-0 flex items-center justify-center">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="48"
-            height="48"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="text-lavender-300"
-          >
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-            <line x1="9" y1="3" x2="9" y2="21" />
-            <line x1="15" y1="3" x2="15" y2="21" />
-          </svg>
-        </div>
-      </div>
-
-      <h3 className="font-heading text-xl font-bold text-gray-700 mb-2">
-        No action plans yet
-      </h3>
-      <p className="font-body text-gray-500 text-center max-w-sm">
-        Create a goal using the{' '}
-        <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-coral-100 text-coral-300 text-sm font-bold">
-          +
-        </span>{' '}
-        button above to get started. Your action plans will appear here!
-      </p>
-    </div>
-  )
-}
-
-
-// ============================================================================
 // Swimlane Component (for In Progress column)
 // ============================================================================
 
@@ -791,7 +740,7 @@ export function KanbanPage(): React.JSX.Element {
       {isLoading && <KanbanBoardSkeleton />}
 
       {/* Empty State */}
-      {!isLoading && !hasActionPlans && <EmptyState />}
+      {!isLoading && !hasActionPlans && <EmptyState variant="kanban" />}
 
       {/* Filtered Empty State */}
       {!isLoading && isFilteredEmpty && (

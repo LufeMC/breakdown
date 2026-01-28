@@ -49,3 +49,6 @@ export type { LoadingSpinnerProps, InlineSpinnerProps, PageLoadingSpinnerProps, 
 
 export { SkeletonCard, SkeletonList, KanbanColumnSkeleton, KanbanBoardSkeleton } from './SkeletonCard'
 export type { SkeletonCardProps, SkeletonListProps, KanbanColumnSkeletonProps, SkeletonVariant } from './SkeletonCard'
+
+export { EmptyState } from './EmptyState'
+export type { EmptyStateProps, EmptyStateVariant } from './EmptyState'

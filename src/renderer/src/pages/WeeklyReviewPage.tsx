@@ -11,7 +11,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useAuth } from '@renderer/contexts'
 import { useGoalsStore, useActionPlansStore } from '@renderer/stores'
-import { WeeklyReflectionForm } from '@renderer/components'
+import { WeeklyReflectionForm, EmptyState } from '@renderer/components'
 import type { Goal } from '@renderer/types/database'
 import type { ActionPlanWithProgress } from '@renderer/stores/useActionPlansStore'
 
@@ -433,39 +433,6 @@ function GoalProgressSection({
   )
 }
 
-/**
- * Page-level empty state when no activity
- */
-function PageEmptyState(): React.JSX.Element {
-  return (
-    <div className="flex flex-col items-center justify-center py-12">
-      <div className="relative mb-6">
-        {/* Calendar icon */}
-        <div className="w-24 h-24 rounded-full bg-lavender-100 flex items-center justify-center">
-          <span className="text-5xl">📅</span>
-        </div>
-        {/* Decorative elements */}
-        <div className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-mint-100 animate-pulse" />
-        <div
-          className="absolute -bottom-1 -left-3 w-4 h-4 rounded-full bg-peach-100 animate-pulse"
-          style={{ animationDelay: '0.2s' }}
-        />
-        <div
-          className="absolute top-1/2 -right-4 w-3 h-3 rounded-full bg-sky-100 animate-pulse"
-          style={{ animationDelay: '0.4s' }}
-        />
-      </div>
-
-      <h2 className="font-heading text-xl font-semibold text-lavender-400 mb-2">
-        No activity this week yet
-      </h2>
-      <p className="font-body text-lavender-300 text-center max-w-sm">
-        Complete some action plans and they&apos;ll appear here in your weekly review.
-      </p>
-    </div>
-  )
-}
-
 // ============================================================================
 // Main Component
 // ============================================================================
@@ -624,7 +591,7 @@ export function WeeklyReviewPage(): React.JSX.Element {
             <SectionSkeleton />
           </div>
         ) : !hasActivity && isCurrentWeek ? (
-          <PageEmptyState />
+          <EmptyState variant="weekly-review" />
         ) : (
           <div className="space-y-6">
             {/* What Moved the Needle */}

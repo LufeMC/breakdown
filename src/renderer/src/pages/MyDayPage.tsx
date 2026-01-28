@@ -13,7 +13,7 @@ import {
   useDailyStateStore,
   useDailyRecommendationsStore
 } from '@renderer/stores'
-import { SkeletonList } from '@renderer/components'
+import { SkeletonList, EmptyState } from '@renderer/components'
 import type { EnergyMatch } from '@renderer/lib/agents/dailyRecommendation'
 import type { EnergyLevel } from '@renderer/types/database'
 import type { RecommendationWithDetails } from '@renderer/stores/useDailyRecommendationsStore'
@@ -56,49 +56,6 @@ const ENERGY_LEVEL_CONFIG: Record<EnergyLevel, { icon: string; label: string }> 
 // Components
 // ============================================================================
 
-
-/**
- * Empty state when no recommendations
- */
-function EmptyState(): React.JSX.Element {
-  return (
-    <div className="flex flex-col items-center justify-center py-12">
-      <div className="relative mb-6">
-        {/* Sun icon */}
-        <div className="w-24 h-24 rounded-full bg-peach-100 flex items-center justify-center">
-          <span className="text-5xl">☀️</span>
-        </div>
-        {/* Decorative elements */}
-        <div className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-mint-100 animate-pulse" />
-        <div
-          className="absolute -bottom-1 -left-3 w-4 h-4 rounded-full bg-lavender-100 animate-pulse"
-          style={{ animationDelay: '0.2s' }}
-        />
-        <div
-          className="absolute top-1/2 -right-4 w-3 h-3 rounded-full bg-sky-100 animate-pulse"
-          style={{ animationDelay: '0.4s' }}
-        />
-      </div>
-
-      <h2 className="font-heading text-xl font-semibold text-lavender-400 mb-2">
-        Nothing planned for today
-      </h2>
-      <p className="font-body text-lavender-300 text-center max-w-sm mb-6">
-        Enjoy the break! When you have active Action Plans, we&apos;ll recommend what to work on
-        based on your energy level.
-      </p>
-
-      <div className="flex flex-col items-center gap-2 text-sm text-lavender-300">
-        <p>To get recommendations:</p>
-        <ul className="list-disc list-inside space-y-1">
-          <li>Create some goals</li>
-          <li>Wait for them to break down into Action Plans</li>
-          <li>Set your energy level</li>
-        </ul>
-      </div>
-    </div>
-  )
-}
 
 /**
  * Energy match indicator badge
@@ -542,7 +499,7 @@ export function MyDayPage(): React.JSX.Element {
             </p>
           </div>
         ) : !hasRecommendations ? (
-          <EmptyState />
+          <EmptyState variant="my-day" />
         ) : (
           <div className="space-y-4">
             {/* AI Summary */}
