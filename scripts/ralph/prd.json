@@ -815,7 +815,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 49,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {

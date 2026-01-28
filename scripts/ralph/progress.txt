@@ -809,3 +809,16 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - `ErrorMessage` component provides retry functionality when AI generation fails
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-28 - US-049
+- What was implemented: Implemented recommendation accept/dismiss actions with auto-refresh
+- Files changed:
+  - `src/renderer/src/pages/MyDayPage.tsx` - Added auto-refresh after accepting a recommendation
+- **Learnings for future iterations:**
+  - The Start, Not today, and Hide buttons were already implemented in US-048 with proper status updates
+  - `handleStart()` now also calls `generateRecommendations()` after accepting to auto-refresh the list
+  - Use `useActionPlansStore.getState()` to get fresh state after async operations
+  - The `updateRecommendationStatus()` function in store already handles optimistic updates and filtering out dismissed/hidden items
+  - Acceptance criteria for "Verify in browser" skipped as no dev-browser skill is available
+  - Manual browser verification needed (no dev-browser skill available)
+---
