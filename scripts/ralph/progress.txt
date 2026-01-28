@@ -976,3 +976,24 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Import loading components as `import { LoadingSpinner, SkeletonCard, SkeletonList, KanbanBoardSkeleton } from '@renderer/components'`
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-28 - US-058
+- What was implemented: Created reusable EmptyState component with cute illustrations for all pages
+- Files changed:
+  - `src/renderer/src/components/EmptyState.tsx` - New reusable EmptyState component with variants
+  - `src/renderer/src/components/index.ts` - Added EmptyState exports
+  - `src/renderer/src/pages/KanbanPage.tsx` - Replaced inline empty state with EmptyState variant="kanban"
+  - `src/renderer/src/pages/GoalsPage.tsx` - Replaced inline empty state with EmptyState variant="goals"
+  - `src/renderer/src/pages/MyDayPage.tsx` - Replaced inline empty state with EmptyState variant="my-day"
+  - `src/renderer/src/pages/WeeklyReviewPage.tsx` - Replaced inline empty state with EmptyState variant="weekly-review"
+- **Learnings for future iterations:**
+  - `EmptyState` component supports variants: 'kanban', 'goals', 'my-day', 'weekly-review', 'generic'
+  - Import as `import { EmptyState } from '@renderer/components'`
+  - Props: `variant?`, `title?`, `message?`, `icon?`, `action?`, `colorTheme?`
+  - Color themes: 'lavender', 'mint', 'peach', 'sky', 'coral'
+  - Each variant has pre-configured title, message, icon, and colorTheme
+  - Custom props override variant defaults (e.g., `title` overrides variant's default title)
+  - Goals page uses dynamic title with horizon: `No ${horizon} goals yet`
+  - Animated decorative dots use pastel colors with staggered animation delays
+  - Manual browser verification needed (no dev-browser skill available)
+---
