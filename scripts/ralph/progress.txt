@@ -560,3 +560,20 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Goal cards show AI badge with sparkles icon for `is_ai_generated: true` goals
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-28 - US-035
+- What was implemented: Created reusable GoalCard component with expanded state and full features
+- Files changed:
+  - `src/renderer/src/components/GoalCard.tsx` - New component with hover actions, expand/collapse, parent goal display
+  - `src/renderer/src/components/index.ts` - Added GoalCard export
+  - `src/renderer/src/pages/GoalsPage.tsx` - Updated to use new GoalCard component, removed duplicate code
+- **Learnings for future iterations:**
+  - GoalCard component is now reusable: import as `import { GoalCard } from '@renderer/components'`
+  - Props: `goal: Goal`, optional `onEdit?: (goal) => void`, optional `onDelete?: (goal) => void`
+  - Card shows parent goal title if `parent_goal_id` is set, using `getGoalById()` from store
+  - Hover state reveals edit/delete buttons with `opacity` transition pattern
+  - Click expands card to show: children list (non-daily) or Action Plan link (daily goals with `breakdown_status: 'ready'`)
+  - Expanded content uses conditional rendering based on `goal.horizon === 'daily'` and `children.length > 0`
+  - `getChildGoals(parentId)` from store returns direct children for a goal
+  - Manual browser verification needed (no dev-browser skill available)
+---
