@@ -37,6 +37,7 @@ Started: Tue Jan 27 18:58:08 PST 2026
 - `GoalWithChildren` type extends `Goal` with `children: GoalWithChildren[]` - use `getGoalHierarchy()` from store to get tree structure
 - Confetti library: `canvas-confetti` - import utilities from `@renderer/lib/confetti` for celebration animations
 - Use dynamic imports (`await import('./store')`) in Zustand stores to avoid circular dependencies between stores
+- Loading components: `LoadingSpinner` (bouncing dots), `InlineSpinner` (circular for buttons), `SkeletonCard` (card placeholders with variants), `SkeletonList`, `KanbanBoardSkeleton`
 
 ---
 
@@ -951,5 +952,27 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Success/error messages shown inline below form fields
   - Optional fields (biggest_win, biggest_blocker, next_week_focus) use different pastel border colors (mint, peach, sky)
   - `formatDateToString(date)` helper converts Date to YYYY-MM-DD for database queries
+  - Manual browser verification needed (no dev-browser skill available)
+---
+
+## 2026-01-28 - US-057
+- What was implemented: Created cute loading states throughout the app
+- Files changed:
+  - `src/renderer/src/components/LoadingSpinner.tsx` - New component with bouncing dots animation, InlineSpinner, and PageLoadingSpinner variants
+  - `src/renderer/src/components/SkeletonCard.tsx` - New component with variants for goal, kanban, recommendation, action-plan cards plus SkeletonList, KanbanColumnSkeleton, KanbanBoardSkeleton
+  - `src/renderer/src/components/index.ts` - Added exports for new loading components
+  - `src/renderer/src/pages/KanbanPage.tsx` - Replaced inline skeleton with KanbanBoardSkeleton
+  - `src/renderer/src/pages/GoalsPage.tsx` - Replaced inline skeleton with SkeletonList
+  - `src/renderer/src/pages/MyDayPage.tsx` - Replaced inline skeleton with SkeletonList
+  - `src/renderer/src/pages/ActionPlanDetailPage.tsx` - Replaced inline skeleton with SkeletonCard
+- **Learnings for future iterations:**
+  - `LoadingSpinner` uses bouncing dots with staggered animation delays for a delightful effect
+  - Use `InlineSpinner` for buttons and form elements - it's a circular spinning animation
+  - `SkeletonCard` supports multiple variants: 'goal', 'kanban', 'recommendation', 'action-plan', 'generic'
+  - `SkeletonList` renders multiple skeleton cards with configurable count and gap
+  - `KanbanBoardSkeleton` renders all three Kanban columns with appropriate pastel colors
+  - DOT_COLORS array uses pastel colors from design system: lavender, mint, peach, sky, coral
+  - SIZE_CONFIG provides sm/md/lg sizing options for spinners
+  - Import loading components as `import { LoadingSpinner, SkeletonCard, SkeletonList, KanbanBoardSkeleton } from '@renderer/components'`
   - Manual browser verification needed (no dev-browser skill available)
 ---
