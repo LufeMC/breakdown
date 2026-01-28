@@ -22,6 +22,8 @@ export interface GoalTreeViewProps {
   onEdit?: (goal: GoalWithChildren) => void
   onDelete?: (goal: GoalWithChildren) => void
   onRegenerate?: (goal: GoalWithChildren) => void
+  onRetryActionPlan?: (goal: GoalWithChildren) => void
+  retryingActionPlanGoalId?: string | null
 }
 
 interface TreeNodeProps {
@@ -32,6 +34,8 @@ interface TreeNodeProps {
   onEdit?: (goal: GoalWithChildren) => void
   onDelete?: (goal: GoalWithChildren) => void
   onRegenerate?: (goal: GoalWithChildren) => void
+  onRetryActionPlan?: (goal: GoalWithChildren) => void
+  retryingActionPlanGoalId?: string | null
 }
 
 // ============================================================================
@@ -252,11 +256,30 @@ function RefreshIcon(): React.JSX.Element {
   )
 }
 
+function SpinnerIcon(): React.JSX.Element {
+  return (
+    <svg
+      className="animate-spin"
+      xmlns="http://www.w3.org/2000/svg"
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+    </svg>
+  )
+}
+
 // ============================================================================
 // Tree Node Component
 // ============================================================================
 
-function TreeNode({ node, level, expandedNodes, toggleNode, onEdit, onDelete, onRegenerate }: TreeNodeProps): React.JSX.Element {
+function TreeNode({ node, level, expandedNodes, toggleNode, onEdit, onDelete, onRegenerate, onRetryActionPlan, retryingActionPlanGoalId }: TreeNodeProps): React.JSX.Element {
   const hasChildren = node.children.length > 0
   const isExpanded = expandedNodes.has(node.id)
   const horizonColors = HORIZON_COLORS[node.horizon]
@@ -265,6 +288,10 @@ function TreeNode({ node, level, expandedNodes, toggleNode, onEdit, onDelete, on
 
   // Can regenerate if: not daily goal, has children (breakdown exists)
   const canRegenerate = !isDailyGoal && hasChildren
+  
+  // Can retry action plan if: daily goal with failed breakdown status
+  const canRetryActionPlan = isDailyGoal && node.breakdown_status === 'failed' && onRetryActionPlan
+  const isRetryingActionPlan = retryingActionPlanGoalId === node.id
 
   const handleToggle = (e: React.MouseEvent): void => {
     e.stopPropagation()
@@ -284,6 +311,11 @@ function TreeNode({ node, level, expandedNodes, toggleNode, onEdit, onDelete, on
   const handleRegenerate = (e: React.MouseEvent): void => {
     e.stopPropagation()
     onRegenerate?.(node)
+  }
+
+  const handleRetryActionPlan = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    onRetryActionPlan?.(node)
   }
 
   return (
@@ -358,6 +390,22 @@ function TreeNode({ node, level, expandedNodes, toggleNode, onEdit, onDelete, on
           </button>
         )}
 
+        {/* Retry Action Plan Button (hover reveal for failed daily goals) */}
+        {canRetryActionPlan && (
+          <button
+            onClick={handleRetryActionPlan}
+            disabled={isRetryingActionPlan}
+            className={`opacity-0 group-hover:opacity-100 p-1 rounded transition-all ${
+              isRetryingActionPlan
+                ? 'text-gray-300 cursor-not-allowed'
+                : 'text-gray-400 hover:text-coral-400 hover:bg-coral-50'
+            }`}
+            title="Retry action plan generation"
+          >
+            {isRetryingActionPlan ? <SpinnerIcon /> : <RefreshIcon />}
+          </button>
+        )}
+
         {/* Delete Button (hover reveal) */}
         {onDelete && (
           <button
@@ -395,6 +443,8 @@ function TreeNode({ node, level, expandedNodes, toggleNode, onEdit, onDelete, on
               onEdit={onEdit}
               onDelete={onDelete}
               onRegenerate={onRegenerate}
+              onRetryActionPlan={onRetryActionPlan}
+              retryingActionPlanGoalId={retryingActionPlanGoalId}
             />
           ))}
         </div>
@@ -483,7 +533,7 @@ function EmptyState(): React.JSX.Element {
 // Main Component
 // ============================================================================
 
-export function GoalTreeView({ hierarchy, isLoading, onEdit, onDelete, onRegenerate }: GoalTreeViewProps): React.JSX.Element {
+export function GoalTreeView({ hierarchy, isLoading, onEdit, onDelete, onRegenerate, onRetryActionPlan, retryingActionPlanGoalId }: GoalTreeViewProps): React.JSX.Element {
   // Filter to only show root nodes that are user-created (not AI generated)
   const userCreatedRoots = hierarchy.filter((goal) => !goal.is_ai_generated)
 
@@ -626,6 +676,8 @@ export function GoalTreeView({ hierarchy, isLoading, onEdit, onDelete, onRegener
             onEdit={onEdit}
             onDelete={onDelete}
             onRegenerate={onRegenerate}
+            onRetryActionPlan={onRetryActionPlan}
+            retryingActionPlanGoalId={retryingActionPlanGoalId}
           />
         ))}
       </div>

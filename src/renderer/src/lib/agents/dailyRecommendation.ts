@@ -468,7 +468,7 @@ import { getJSONCompletion, LLMError, isLLMConfigured } from '@renderer/lib/llm'
  *       id: 'plan-1',
  *       daily_goal_title: 'Set up user authentication',
  *       parent_chain: ['Build MVP', 'Q1 Launch'],
- *       kanban_status: 'in_progress',
+ *       kanban_status: 'doing',
  *       deadline: '2024-01-15',
  *       progress_percent: 67,
  *       substate: 'midway',

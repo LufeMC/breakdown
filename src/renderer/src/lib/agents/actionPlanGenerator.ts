@@ -448,10 +448,12 @@ export async function generateActionPlan(
 
   try {
     // Call the LLM with validation
+    // maxTokens set to ensure complex action plans don't get truncated
     const result = await getJSONCompletion<ActionPlanGeneratorOutput>({
       systemPrompt: ACTION_PLAN_GENERATOR_SYSTEM_PROMPT,
       userPrompt,
-      validate: isValidActionPlanGeneratorOutput
+      validate: isValidActionPlanGeneratorOutput,
+      maxTokens: 8192
     })
 
     return {

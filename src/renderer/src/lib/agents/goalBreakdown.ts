@@ -352,10 +352,12 @@ export async function breakdownGoal(input: GoalBreakdownInput): Promise<GoalBrea
 
   try {
     // Call the LLM with validation
+    // maxTokens set to ensure long responses (many sub-goals) don't get truncated
     const result = await getJSONCompletion<GoalBreakdownOutput>({
       systemPrompt: GOAL_BREAKDOWN_SYSTEM_PROMPT,
       userPrompt,
-      validate: isValidGoalBreakdownOutput
+      validate: isValidGoalBreakdownOutput,
+      maxTokens: 8192
     })
 
     return {

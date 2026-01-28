@@ -17,8 +17,23 @@ export type { GoalCreationModalProps, GoalFormData } from './GoalCreationModal'
 export { GoalEditModal } from './GoalEditModal'
 export type { GoalEditModalProps, GoalEditData } from './GoalEditModal'
 
+export { TaskEditModal } from './TaskEditModal'
+export type { TaskEditModalProps, TaskEditData } from './TaskEditModal'
+
 export { GoalDeleteModal } from './GoalDeleteModal'
 export type { GoalDeleteModalProps } from './GoalDeleteModal'
+
+export { AddTaskModal } from './AddTaskModal'
+export type { AddTaskModalProps } from './AddTaskModal'
+
+export { AddPhaseModal } from './AddPhaseModal'
+export type { AddPhaseModalProps } from './AddPhaseModal'
+
+export { DeleteTaskModal } from './DeleteTaskModal'
+export type { DeleteTaskModalProps } from './DeleteTaskModal'
+
+export { DeletePhaseModal } from './DeletePhaseModal'
+export type { DeletePhaseModalProps } from './DeletePhaseModal'
 
 export { Toast, BreakdownToast } from './Toast'
 export type { ToastProps, ToastType, BreakdownToastProps } from './Toast'
@@ -31,6 +46,9 @@ export type { GoalTreeViewProps } from './GoalTreeView'
 
 export { KanbanCard } from './KanbanCard'
 export type { KanbanCardProps } from './KanbanCard'
+
+export { TaskKanbanCard } from './TaskKanbanCard'
+export type { TaskKanbanCardProps, TaskWithContext } from './TaskKanbanCard'
 
 export { EnergySelector, EnergySelectorModal } from './EnergySelector'
 export type { EnergySelectorProps, EnergySelectorModalProps } from './EnergySelector'
@@ -55,3 +73,9 @@ export type { EmptyStateProps, EmptyStateVariant } from './EmptyState'
 
 export { Onboarding, hasCompletedOnboarding, markOnboardingComplete } from './Onboarding'
 export type { OnboardingProps } from './Onboarding'
+
+export { RecurringGoalCard } from './RecurringGoalCard'
+export type { RecurringGoalCardProps } from './RecurringGoalCard'
+
+export { RecurringGoalCreateModal } from './RecurringGoalCreateModal'
+export type { RecurringGoalCreateModalProps, RecurringGoalFormData } from './RecurringGoalCreateModal'

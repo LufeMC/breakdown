@@ -5,13 +5,14 @@
  * Shows recommendations based on user's energy level, deadlines, and progress.
  */
 
-import { useState, useCallback, useEffect, useMemo } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useAuth } from '@renderer/contexts'
 import {
   useGoalsStore,
   useActionPlansStore,
   useDailyStateStore,
-  useDailyRecommendationsStore
+  useDailyRecommendationsStore,
+  useRecurringGoalsStore
 } from '@renderer/stores'
 import { SkeletonList, EmptyState } from '@renderer/components'
 import type { EnergyMatch } from '@renderer/lib/agents/dailyRecommendation'
@@ -303,19 +304,39 @@ export function MyDayPage(): React.JSX.Element {
     updateRecommendationStatus,
     clearError
   } = useDailyRecommendationsStore()
+  const { fetchTemplates, generateTodayInstances, isGeneratingInstances } = useRecurringGoalsStore()
 
   // Local state
   const [isProcessing, setIsProcessing] = useState<string | null>(null)
   const [hasInitialized, setHasInitialized] = useState(false)
   const [needsGeneration, setNeedsGeneration] = useState(false)
+  const hasGeneratedRecurringInstances = useRef(false)
 
-  // Fetch base data on mount
+  // Fetch base data on mount and generate recurring instances
   useEffect(() => {
-    if (user?.id) {
-      fetchGoals(user.id)
-      fetchActionPlans(user.id)
+    async function initializeData() {
+      if (!user?.id) return
+
+      // Fetch goals, action plans, and recurring templates
+      await Promise.all([
+        fetchGoals(user.id),
+        fetchActionPlans(user.id),
+        fetchTemplates(user.id)
+      ])
+
+      // Generate recurring instances for today (only once per session)
+      if (!hasGeneratedRecurringInstances.current) {
+        hasGeneratedRecurringInstances.current = true
+        const newGoals = await generateTodayInstances(user.id)
+        if (newGoals.length > 0) {
+          // Refresh action plans to include new ones
+          await fetchActionPlans(user.id)
+        }
+      }
     }
-  }, [user?.id, fetchGoals, fetchActionPlans])
+
+    initializeData()
+  }, [user?.id, fetchGoals, fetchActionPlans, fetchTemplates, generateTodayInstances])
 
   // Try to fetch existing recommendations first, then generate if needed
   useEffect(() => {
@@ -401,9 +422,9 @@ export function MyDayPage(): React.JSX.Element {
         // Update recommendation status to accepted
         await updateRecommendationStatus(recId, 'accepted')
 
-        // Move action plan to in_progress
+        // Move action plan to 'about_to_do' (first in-progress stage)
         const { updateActionPlanStatus } = useActionPlansStore.getState()
-        await updateActionPlanStatus(actionPlanId, 'in_progress')
+        await updateActionPlanStatus(actionPlanId, 'about_to_do')
 
         // Auto-refresh recommendations after accepting one
         // Get the latest action plans state after the status update
@@ -451,7 +472,7 @@ export function MyDayPage(): React.JSX.Element {
 
   // Derived state
   const isLoading =
-    isLoadingPlans || isLoadingEnergy || isLoadingRecs || (isGenerating && recommendations.length === 0)
+    isLoadingPlans || isLoadingEnergy || isLoadingRecs || isGeneratingInstances || (isGenerating && recommendations.length === 0)
   const hasRecommendations = recommendations.length > 0
   const hasActivePlans = useMemo(
     () => actionPlans.filter((p) => p.kanban_status !== 'completed').length > 0,

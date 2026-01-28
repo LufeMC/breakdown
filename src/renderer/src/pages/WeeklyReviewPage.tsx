@@ -532,7 +532,8 @@ export function WeeklyReviewPage(): React.JSX.Element {
   // Stalled action plans (in just_started substate for >3 days)
   const stalledPlansGrouped = useMemo<GroupedActionPlans[]>(() => {
     const stalled = actionPlans.filter((plan) => {
-      if (plan.kanban_status !== 'in_progress') return false
+      // Check if in any "in progress" state
+      if (!['about_to_do', 'doing', 'almost_done'].includes(plan.kanban_status)) return false
       if (plan.substate !== 'just_started') return false
 
       // Check if stalled for more than threshold days

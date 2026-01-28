@@ -107,6 +107,8 @@ export interface BreakdownState {
   questions?: ClarifyingQuestion[]
   /** Type of breakdown happening */
   type: 'goal_breakdown' | 'action_plan'
+  /** Accumulated Q&A context from previous clarification rounds */
+  accumulated_context?: string
 }
 
 /**
@@ -447,6 +449,14 @@ export async function breakdownDailyGoalToActionPlan(
 }
 
 /**
+ * Get the current date in YYYY-MM-DD format
+ */
+function getCurrentDateString(): string {
+  const now = new Date()
+  return now.toISOString().split('T')[0]
+}
+
+/**
  * Optimize an action plan and return the result
  */
 async function optimizeAndReturnActionPlan(
@@ -458,7 +468,9 @@ async function optimizeAndReturnActionPlan(
 
   try {
     const optimizerInput: ActionPlanOptimizerInput = {
-      action_plan: generatedPlan
+      action_plan: generatedPlan,
+      current_date: getCurrentDateString(),
+      deadline: goal.deadline
     }
     const optimizerResult = await optimizeActionPlan(optimizerInput)
     const optimizedOutput = optimizerResult.output
@@ -574,7 +586,7 @@ export async function continueBreakdownWithAnswers(
   answers: string[],
   options: CascadeBreakdownOptions = {}
 ): Promise<CascadeBreakdownResult> {
-  const { goal, parent_chain, questions, type } = state
+  const { goal, parent_chain, questions, type, accumulated_context } = state
   const { onStatusChange, additionalContext } = options
 
   if (!questions || questions.length === 0) {
@@ -584,12 +596,30 @@ export async function continueBreakdownWithAnswers(
     }
   }
 
+  // Build Q&A context from this round
+  const thisRoundQA = questions
+    .map((q, i) => `Q: ${q.question}\nA: ${answers[i] || 'No answer provided'}`)
+    .join('\n\n')
+
+  // Accumulate context from previous rounds + this round
+  const newAccumulatedContext = accumulated_context
+    ? `${accumulated_context}\n\n${thisRoundQA}`
+    : thisRoundQA
+
+  // Combine all context: original additionalContext + accumulated Q&A
+  const fullContext = additionalContext
+    ? `${additionalContext}\n\n## Clarification\n${newAccumulatedContext}`
+    : `## Clarification\n${newAccumulatedContext}`
+
   onStatusChange?.(goal.id, 'breaking_down', 'Processing answers...')
 
   try {
     if (type === 'goal_breakdown') {
-      const input = toBreakdownInput(goal, parent_chain, additionalContext)
-      const result = await breakdownGoalWithAnswers(input, questions, answers)
+      // Pass accumulated context directly instead of relying on breakdownGoalWithAnswers
+      const input = toBreakdownInput(goal, parent_chain, fullContext)
+      
+      // Call breakdownGoal directly with the full accumulated context
+      const result = await breakdownGoal(input)
 
       if (result.output.needs_clarification) {
         onStatusChange?.(goal.id, 'pending', 'Additional clarification needed')
@@ -600,7 +630,8 @@ export async function continueBreakdownWithAnswers(
             parent_chain,
             needs_clarification: true,
             questions: result.output.questions,
-            type: 'goal_breakdown'
+            type: 'goal_breakdown',
+            accumulated_context: newAccumulatedContext // Preserve accumulated context
           }
         }
       }
@@ -608,12 +639,11 @@ export async function continueBreakdownWithAnswers(
       return processBreakdownOutput(goal, result.output, onStatusChange)
     } else {
       // action_plan type
-      const input = toActionPlanInput(goal, parent_chain, additionalContext)
-      const result = await generateActionPlanWithAnswers(
-        input,
-        questions as ActionPlanClarifyingQuestion[],
-        answers
-      )
+      // Pass accumulated context directly
+      const input = toActionPlanInput(goal, parent_chain, fullContext)
+      
+      // Call generateActionPlan directly with the full accumulated context
+      const result = await generateActionPlan(input)
 
       if (result.output.needs_clarification) {
         onStatusChange?.(goal.id, 'pending', 'Additional clarification needed')
@@ -624,7 +654,8 @@ export async function continueBreakdownWithAnswers(
             parent_chain,
             needs_clarification: true,
             questions: result.output.questions as ClarifyingQuestion[],
-            type: 'action_plan'
+            type: 'action_plan',
+            accumulated_context: newAccumulatedContext // Preserve accumulated context
           }
         }
       }

@@ -344,12 +344,12 @@ export const useDailyRecommendationsStore = create<DailyRecommendationsState>((s
           }
         })
 
-      // Find stuck items (in_progress for more than STUCK_DAYS_THRESHOLD days with little progress)
+      // Find stuck items (in any "in progress" state for more than STUCK_DAYS_THRESHOLD days with little progress)
       const stuckItems: StuckItemSummary[] = activePlans
         .filter((plan) => {
           const daysSinceActivity = calculateDaysSinceActivity(plan)
           return (
-            plan.kanban_status === 'in_progress' &&
+            ['about_to_do', 'doing', 'almost_done'].includes(plan.kanban_status) &&
             daysSinceActivity >= STUCK_DAYS_THRESHOLD &&
             plan.progress < 90 // Not almost done
           )

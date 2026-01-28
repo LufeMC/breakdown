@@ -21,7 +21,7 @@ export const openai = new OpenAI({
  * Configuration for LLM calls
  */
 export const LLM_CONFIG = {
-  model: 'gpt-4o-mini', // Default model for most operations
+  model: 'gpt-5.2', // Default model for most operations
   maxRetries: 3,
   retryDelayMs: 1000,
   temperature: 0.7
@@ -115,13 +115,20 @@ export async function getJSONCompletion<T>(
         ],
         response_format: { type: 'json_object' },
         temperature: temperature ?? LLM_CONFIG.temperature,
-        max_tokens: maxTokens
+        max_completion_tokens: maxTokens,
+        stream: false
       })
 
       const content = completion.choices[0]?.message?.content
+      const finishReason = completion.choices[0]?.finish_reason
 
       if (!content) {
         throw new LLMError('Empty response from LLM', undefined, true)
+      }
+
+      // Check if response was truncated due to length
+      if (finishReason === 'length') {
+        throw new LLMError('Response truncated due to max_tokens limit', { finishReason, contentLength: content.length }, true)
       }
 
       let parsed: unknown
@@ -204,7 +211,8 @@ export async function getTextCompletion(options: {
           { role: 'user', content: userPrompt }
         ],
         temperature: temperature ?? LLM_CONFIG.temperature,
-        max_tokens: maxTokens
+        max_completion_tokens: maxTokens,
+        stream: false
       })
 
       const content = completion.choices[0]?.message?.content

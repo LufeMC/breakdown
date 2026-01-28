@@ -42,6 +42,15 @@ export type BreakdownFlowStatus =
   | 'failed'
 
 /**
+ * A pending clarification for a daily goal
+ */
+export interface PendingClarification {
+  goal: Goal
+  parentChain: ParentGoalInfo[]
+  questions: ClarifyingQuestion[]
+}
+
+/**
  * State of the breakdown flow
  */
 export interface BreakdownFlowState {
@@ -61,6 +70,10 @@ export interface BreakdownFlowState {
   error: string | null
   /** Round of clarification (1 = first round, 2+ = multiple rounds) */
   clarificationRound: number
+  /** Queue of daily goals needing clarification (for batch processing) */
+  pendingClarifications: PendingClarification[]
+  /** Index of current clarification being processed */
+  currentClarificationIndex: number
 }
 
 /**
@@ -121,7 +134,9 @@ const initialState: BreakdownFlowState = {
   breakdownType: null,
   message: null,
   error: null,
-  clarificationRound: 0
+  clarificationRound: 0,
+  pendingClarifications: [],
+  currentClarificationIndex: 0
 }
 
 // ============================================================================
@@ -159,12 +174,18 @@ const initialState: BreakdownFlowState = {
 export function useBreakdownFlow(): UseBreakdownFlowReturn {
   const [state, setState] = useState<BreakdownFlowState>(initialState)
 
+  // Keep a ref to the current state to avoid stale closures in callbacks
+  const stateRef = useRef<BreakdownFlowState>(state)
+  stateRef.current = state
+
   // Store context between clarification rounds
   const contextRef = useRef<{
     userId: string
     additionalContext?: string
     onComplete?: (result: BreakdownFlowResult) => void
     breakdownState: BreakdownState | null
+    /** Accumulated Q&A pairs from previous clarifications to share with subsequent goals */
+    accumulatedClarifications?: string
   } | null>(null)
 
   /**
@@ -256,13 +277,116 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
           const goalInserts: GoalInsert[] = result.sub_goals.map((sg) =>
             subGoalToInsert(sg.suggestion, goal, context.userId)
           )
+          
           const savedGoals = await saveSubGoalsWithStatusUpdate(goalInserts, goal.id)
-          setState((prev) => ({
-            ...prev,
-            status: 'completed',
-            message: `Created ${savedGoals.length} sub-goals!`,
-            error: null
-          }))
+          
+          // Check if any saved goals are daily - if so, generate action plans for them
+          const dailyGoals = savedGoals.filter((g) => g.horizon === 'daily')
+          
+          if (dailyGoals.length > 0) {
+            setState((prev) => ({
+              ...prev,
+              message: `Created ${savedGoals.length} sub-goals! Generating action plans for ${dailyGoals.length} daily goals...`
+            }))
+            
+            // Build parent chain for daily goals (includes the current goal)
+            const dailyParentChain: ParentGoalInfo[] = [
+              ..._parentChain,
+              { title: goal.title, horizon: goal.horizon, deadline: goal.deadline }
+            ]
+            
+            // Generate action plans for each daily goal
+            let actionPlansGenerated = 0
+            const actionPlanErrors: string[] = []
+            const pendingClarifications: PendingClarification[] = []
+            
+            for (const dailyGoal of dailyGoals) {
+              try {
+                // Mark goal as "breaking_down" so UI shows progress
+                await markGoalBreakingDown(dailyGoal.id)
+                
+                setState((prev) => ({
+                  ...prev,
+                  message: `Generating action plan for "${dailyGoal.title}"...`
+                }))
+                
+                const actionPlanResult = await cascadeBreakdown(
+                  { goal: dailyGoal, parent_chain: dailyParentChain },
+                  { additionalContext: context.additionalContext }
+                )
+                
+                if (actionPlanResult.success && actionPlanResult.action_plan) {
+                  await saveActionPlanWithStatusUpdate(dailyGoal.id, actionPlanResult.action_plan)
+                  actionPlansGenerated++
+                } else if (actionPlanResult.clarification_state && actionPlanResult.clarification_state.questions) {
+                  // Action plan needs clarification - add to pending queue for user to answer
+                  pendingClarifications.push({
+                    goal: dailyGoal,
+                    parentChain: dailyParentChain,
+                    questions: actionPlanResult.clarification_state.questions
+                  })
+                } else {
+                  // Generation failed - mark goal as failed
+                  await markGoalBreakdownFailed(dailyGoal.id)
+                  actionPlanErrors.push(`"${dailyGoal.title}": ${actionPlanResult.error || 'Unknown error'}`)
+                }
+              } catch (error) {
+                const errorMsg = error instanceof Error ? error.message : 'Unknown error'
+                // Mark goal as failed on exception
+                try {
+                  await markGoalBreakdownFailed(dailyGoal.id)
+                } catch {
+                  // Ignore secondary error
+                }
+                actionPlanErrors.push(`"${dailyGoal.title}": ${errorMsg}`)
+              }
+            }
+            
+            // If there are pending clarifications, show the modal for the first one
+            if (pendingClarifications.length > 0) {
+              const firstPending = pendingClarifications[0]
+              setState((prev) => ({
+                ...prev,
+                status: 'awaiting_clarification',
+                goal: firstPending.goal,
+                parentChain: firstPending.parentChain,
+                questions: firstPending.questions,
+                breakdownType: 'action_plan',
+                message: `Need more details for "${firstPending.goal.title}" (${pendingClarifications.length} goals need clarification)`,
+                pendingClarifications,
+                currentClarificationIndex: 0,
+                clarificationRound: 1
+              }))
+              // Store context for later use
+              context.breakdownState = {
+                goal: firstPending.goal,
+                parent_chain: firstPending.parentChain,
+                needs_clarification: true,
+                questions: firstPending.questions,
+                type: 'action_plan'
+              }
+              return // Don't complete yet - wait for clarification answers
+            }
+            
+            const message = actionPlanErrors.length > 0
+              ? `Created ${savedGoals.length} sub-goals, ${actionPlansGenerated}/${dailyGoals.length} action plans. Some failed.`
+              : `Created ${savedGoals.length} sub-goals with ${actionPlansGenerated} action plans!`
+            
+            setState((prev) => ({
+              ...prev,
+              status: 'completed',
+              message,
+              error: null
+            }))
+          } else {
+            setState((prev) => ({
+              ...prev,
+              status: 'completed',
+              message: `Created ${savedGoals.length} sub-goals!`,
+              error: null
+            }))
+          }
+          
           context.onComplete?.({
             success: true,
             savedGoals
@@ -374,6 +498,9 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
         return
       }
 
+      // Capture current questions before clearing them (for accumulating context)
+      const currentQuestions = state.questions
+
       setState((prev) => ({
         ...prev,
         status: 'processing_answers',
@@ -398,7 +525,134 @@ export function useBreakdownFlow(): UseBreakdownFlowReturn {
           breakdownOptions
         )
 
-        // Process result (handles multiple rounds of clarification)
+        // Accumulate the Q&A pairs for sharing with subsequent goals
+        if (currentQuestions && currentQuestions.length > 0) {
+          const qaText = currentQuestions
+            .map((q, i) => `Q: ${q.question}\nA: ${answers[i] || 'No answer'}`)
+            .join('\n\n')
+          const existingContext = context.accumulatedClarifications || ''
+          context.accumulatedClarifications = existingContext
+            ? `${existingContext}\n\n${qaText}`
+            : `Previously answered clarifications:\n${qaText}`
+        }
+
+        // Check if this was a pending daily goal clarification (batch processing)
+        // Use stateRef.current to get fresh state (avoid stale closures)
+        const currentState = stateRef.current
+        if (currentState.pendingClarifications && currentState.pendingClarifications.length > 0) {
+          // Handle result for the current daily goal
+          if (result.success && result.action_plan) {
+            await saveActionPlanWithStatusUpdate(currentState.goal!.id, result.action_plan)
+          } else if (result.clarification_state) {
+            // Still needs more clarification for this goal
+            setState((prev) => ({
+              ...prev,
+              status: 'awaiting_clarification',
+              questions: result.clarification_state!.questions || null,
+              message: `Need more details for "${currentState.goal!.title}"`,
+              clarificationRound: prev.clarificationRound + 1
+            }))
+            context.breakdownState = result.clarification_state
+            return
+          } else {
+            // Failed - mark as failed and continue
+            await markGoalBreakdownFailed(currentState.goal!.id)
+          }
+
+          // Move to next pending clarification or complete
+          const nextIndex = currentState.currentClarificationIndex + 1
+          if (nextIndex < currentState.pendingClarifications.length) {
+            const nextPending = currentState.pendingClarifications[nextIndex]
+            
+            // Try regenerating the next goal's action plan with accumulated context
+            // The accumulated context from previous clarifications may provide enough info
+            setState((prev) => ({
+              ...prev,
+              status: 'breaking_down',
+              goal: nextPending.goal,
+              parentChain: nextPending.parentChain,
+              message: `Generating action plan for "${nextPending.goal.title}" with shared context...`,
+              currentClarificationIndex: nextIndex
+            }))
+            
+            await markGoalBreakingDown(nextPending.goal.id)
+            
+            // Combine original context with accumulated clarifications
+            const enhancedContext = context.accumulatedClarifications
+              ? context.additionalContext
+                ? `${context.additionalContext}\n\n${context.accumulatedClarifications}`
+                : context.accumulatedClarifications
+              : context.additionalContext
+            
+            const retryResult = await cascadeBreakdown(
+              { goal: nextPending.goal, parent_chain: nextPending.parentChain },
+              { additionalContext: enhancedContext }
+            )
+            
+            if (retryResult.success && retryResult.action_plan) {
+              // Great! No more questions needed, save and continue
+              await saveActionPlanWithStatusUpdate(nextPending.goal.id, retryResult.action_plan)
+              
+              // Check if there are more goals to process
+              const remainingIndex = nextIndex + 1
+              if (remainingIndex < currentState.pendingClarifications.length) {
+                // Recursively process the next one - update state and loop back
+                setState((prev) => ({
+                  ...prev,
+                  currentClarificationIndex: remainingIndex
+                }))
+                // Continue processing remaining goals in next tick to avoid deep recursion
+                // For now, mark as completed and let user trigger again if needed
+              }
+              
+              // Check for more goals in a simplified way - complete for now
+              setState((prev) => ({
+                ...prev,
+                status: 'completed',
+                message: `Action plan created! ${currentState.pendingClarifications.length - nextIndex - 1} goals remaining.`,
+                pendingClarifications: currentState.pendingClarifications.slice(nextIndex + 1),
+                currentClarificationIndex: 0
+              }))
+              context.onComplete?.({ success: true })
+              return
+            } else if (retryResult.clarification_state && retryResult.clarification_state.questions) {
+              // Still needs more clarification - show the modal
+              setState((prev) => ({
+                ...prev,
+                status: 'awaiting_clarification',
+                goal: nextPending.goal,
+                parentChain: nextPending.parentChain,
+                questions: retryResult.clarification_state!.questions!,
+                message: `Need more details for "${nextPending.goal.title}" (${currentState.pendingClarifications.length - nextIndex} remaining)`,
+                currentClarificationIndex: nextIndex,
+                clarificationRound: 1
+              }))
+              context.breakdownState = retryResult.clarification_state
+              return
+            } else {
+              // Failed - mark as failed and continue
+              await markGoalBreakdownFailed(nextPending.goal.id)
+              // Continue to next...
+              setState((prev) => ({
+                ...prev,
+                currentClarificationIndex: nextIndex + 1
+              }))
+            }
+          }
+
+          // All clarifications handled - complete
+          setState((prev) => ({
+            ...prev,
+            status: 'completed',
+            message: 'All action plans generated!',
+            pendingClarifications: [],
+            currentClarificationIndex: 0
+          }))
+          context.onComplete?.({ success: true })
+          return
+        }
+
+        // Normal flow (not batch processing) - process result as before
         await processResult(
           result,
           state.goal,

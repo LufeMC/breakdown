@@ -15,3 +15,10 @@ export {
   type DailyRecommendationsState,
   type RecommendationWithDetails
 } from './useDailyRecommendationsStore'
+export {
+  useRecurringGoalsStore,
+  type RecurringGoalsState,
+  DAYS_OF_WEEK,
+  DAY_LABELS,
+  formatRecurrencePattern
+} from './useRecurringGoalsStore'

@@ -1,11 +1,11 @@
 /**
  * KanbanPage Component
  *
- * Displays Action Plans on a Kanban board with three columns:
+ * Displays Tasks on a Kanban board with three columns:
  * To-do, In Progress, and Complete.
  * Shows count badges on each column header.
  * Uses pastel design system colors.
- * Supports drag-and-drop between columns and swimlanes.
+ * Supports drag-and-drop between columns.
  */
 
 import { useEffect, useState, useMemo } from 'react'
@@ -23,13 +23,11 @@ import {
 } from '@dnd-kit/core'
 import { useAuth } from '@renderer/contexts'
 import { useActionPlansStore, useGoalsStore } from '@renderer/stores'
-import { KanbanCard, KanbanBoardSkeleton, EmptyState } from '@renderer/components'
-import { fireCascadeConfetti } from '@renderer/lib/confetti'
+import { useActionPlansRealtime } from '@renderer/hooks'
+import { TaskKanbanCard, KanbanBoardSkeleton, EmptyState } from '@renderer/components'
+import type { TaskWithContext } from '@renderer/components'
+import { fireTaskConfetti } from '@renderer/lib/confetti'
 import type { KanbanStatus, Goal } from '@renderer/types/database'
-import type {
-  ActionPlanWithProgress,
-  ActionPlanSubstate
-} from '@renderer/stores/useActionPlansStore'
 
 // ============================================================================
 // Types
@@ -45,79 +43,64 @@ interface ColumnConfig {
   countBgColor: string
 }
 
-interface SwimlaneConfig {
-  substate: ActionPlanSubstate
+interface SubSectionConfig {
+  status: KanbanStatus
   title: string
-  percentRange: string
-  bgColor: string
-  headerBgColor: string
   textColor: string
+  borderColor: string
+  ringColor: string
 }
 
 // ============================================================================
 // Constants
 // ============================================================================
 
-/**
- * Swimlane configuration for In Progress column
- * Cards auto-sort into swimlanes based on task completion percentage
- */
-const SWIMLANE_CONFIG: SwimlaneConfig[] = [
+/** Main column configs for To-do and Complete */
+const TODO_CONFIG: ColumnConfig = {
+  status: 'todo',
+  title: 'To-do',
+  bgColor: 'bg-lavender-50',
+  headerBgColor: 'bg-lavender-100',
+  borderColor: 'border-lavender-200',
+  textColor: 'text-lavender-400',
+  countBgColor: 'bg-lavender-200'
+}
+
+const COMPLETED_CONFIG: ColumnConfig = {
+  status: 'completed',
+  title: 'Complete',
+  bgColor: 'bg-mint-50',
+  headerBgColor: 'bg-mint-100',
+  borderColor: 'border-mint-200',
+  textColor: 'text-mint-400',
+  countBgColor: 'bg-mint-200'
+}
+
+/** Sub-sections within In Progress column */
+const IN_PROGRESS_SUBSECTIONS: SubSectionConfig[] = [
   {
-    substate: 'just_started',
-    title: 'Just Started',
-    percentRange: '1-33%',
-    bgColor: 'bg-sky-50/50',
-    headerBgColor: 'bg-sky-100/60',
-    textColor: 'text-sky-400'
+    status: 'about_to_do',
+    title: 'About to Do',
+    textColor: 'text-peach-400',
+    borderColor: 'border-peach-200',
+    ringColor: 'ring-peach-300'
   },
   {
-    substate: 'midway',
-    title: 'Midway',
-    percentRange: '34-66%',
-    bgColor: 'bg-sky-50/70',
-    headerBgColor: 'bg-sky-100/80',
-    textColor: 'text-sky-400'
+    status: 'doing',
+    title: 'Doing',
+    textColor: 'text-sky-400',
+    borderColor: 'border-sky-200',
+    ringColor: 'ring-sky-300'
   },
   {
-    substate: 'almost_done',
+    status: 'almost_done',
     title: 'Almost Done',
-    percentRange: '67-99%',
-    bgColor: 'bg-sky-100/50',
-    headerBgColor: 'bg-sky-200/60',
-    textColor: 'text-sky-400'
+    textColor: 'text-lemon-400',
+    borderColor: 'border-lemon-200',
+    ringColor: 'ring-lemon-300'
   }
 ]
 
-const COLUMN_CONFIG: ColumnConfig[] = [
-  {
-    status: 'todo',
-    title: 'To-do',
-    bgColor: 'bg-lavender-50',
-    headerBgColor: 'bg-lavender-100',
-    borderColor: 'border-lavender-200',
-    textColor: 'text-lavender-400',
-    countBgColor: 'bg-lavender-200'
-  },
-  {
-    status: 'in_progress',
-    title: 'In Progress',
-    bgColor: 'bg-sky-50',
-    headerBgColor: 'bg-sky-100',
-    borderColor: 'border-sky-200',
-    textColor: 'text-sky-400',
-    countBgColor: 'bg-sky-200'
-  },
-  {
-    status: 'completed',
-    title: 'Complete',
-    bgColor: 'bg-mint-50',
-    headerBgColor: 'bg-mint-100',
-    borderColor: 'border-mint-200',
-    textColor: 'text-mint-400',
-    countBgColor: 'bg-mint-200'
-  }
-]
 
 /**
  * Filter option for the goal hierarchy dropdown
@@ -127,6 +110,56 @@ interface FilterOption {
   label: string
   horizon: string
   level: number // indentation level
+}
+
+/**
+ * Sort options for the Kanban board
+ */
+type SortOption = 'default' | 'deadline_asc' | 'deadline_desc'
+
+interface SortConfig {
+  value: SortOption
+  label: string
+  icon: string
+}
+
+/**
+ * Date filter options for showing tasks due today/tomorrow
+ */
+type DateFilter = 'all' | 'today' | 'tomorrow'
+
+interface DateFilterConfig {
+  value: DateFilter
+  label: string
+}
+
+const DATE_FILTER_OPTIONS: DateFilterConfig[] = [
+  { value: 'all', label: 'All' },
+  { value: 'today', label: 'Today' },
+  { value: 'tomorrow', label: 'Tomorrow' }
+]
+
+/**
+ * Helper to get date string in YYYY-MM-DD format for comparison
+ */
+function getDateString(date: Date): string {
+  return date.toISOString().split('T')[0]
+}
+
+/**
+ * Get today's date string
+ */
+function getTodayString(): string {
+  return getDateString(new Date())
+}
+
+/**
+ * Get tomorrow's date string
+ */
+function getTomorrowString(): string {
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  return getDateString(tomorrow)
 }
 
 // ============================================================================
@@ -140,52 +173,42 @@ interface GoalFilterDropdownProps {
 }
 
 /**
- * Build filter options from goals, grouped by Quarterly > Monthly > Weekly
+ * Build filter options from goals, showing all user-created root goals
+ * with their descendants organized hierarchically
  */
 function buildFilterOptions(goals: Goal[]): FilterOption[] {
   const options: FilterOption[] = []
 
-  // Get all quarterly goals (root level for filtering)
-  const quarterlyGoals = goals
-    .filter((g) => g.horizon === 'quarterly' && !g.is_ai_generated)
+  // Get all root goals (no parent) that are user-created (not AI-generated)
+  // These can be any horizon - quarterly, monthly, weekly, or daily
+  const rootGoals = goals
+    .filter((g) => !g.parent_goal_id && !g.is_ai_generated)
     .sort((a, b) => a.title.localeCompare(b.title))
 
-  for (const quarterly of quarterlyGoals) {
-    // Add quarterly goal
+  /**
+   * Recursively add a goal and its children to the options list
+   */
+  function addGoalWithChildren(goal: Goal, level: number): void {
     options.push({
-      id: quarterly.id,
-      label: quarterly.title,
-      horizon: 'quarterly',
-      level: 0
+      id: goal.id,
+      label: goal.title,
+      horizon: goal.horizon,
+      level
     })
 
-    // Find monthly children
-    const monthlyGoals = goals
-      .filter((g) => g.parent_goal_id === quarterly.id && g.horizon === 'monthly')
+    // Find direct children
+    const children = goals
+      .filter((g) => g.parent_goal_id === goal.id)
       .sort((a, b) => a.title.localeCompare(b.title))
 
-    for (const monthly of monthlyGoals) {
-      options.push({
-        id: monthly.id,
-        label: monthly.title,
-        horizon: 'monthly',
-        level: 1
-      })
-
-      // Find weekly children
-      const weeklyGoals = goals
-        .filter((g) => g.parent_goal_id === monthly.id && g.horizon === 'weekly')
-        .sort((a, b) => a.title.localeCompare(b.title))
-
-      for (const weekly of weeklyGoals) {
-        options.push({
-          id: weekly.id,
-          label: weekly.title,
-          horizon: 'weekly',
-          level: 2
-        })
-      }
+    for (const child of children) {
+      addGoalWithChildren(child, level + 1)
     }
+  }
+
+  // Add each root goal with its hierarchy
+  for (const rootGoal of rootGoals) {
+    addGoalWithChildren(rootGoal, 0)
   }
 
   return options
@@ -221,6 +244,148 @@ const HORIZON_BADGE_COLORS: Record<string, { bg: string; text: string }> = {
   daily: { bg: 'bg-peach-100', text: 'text-peach-400' }
 }
 
+const SORT_OPTIONS: SortConfig[] = [
+  { value: 'default', label: 'Default', icon: 'layers' },
+  { value: 'deadline_asc', label: 'Deadline (Soonest)', icon: 'arrow-up' },
+  { value: 'deadline_desc', label: 'Deadline (Latest)', icon: 'arrow-down' }
+]
+
+// ============================================================================
+// Sort Dropdown Component
+// ============================================================================
+
+interface SortDropdownProps {
+  selectedSort: SortOption
+  onSelect: (sort: SortOption) => void
+}
+
+function SortDropdown({ selectedSort, onSelect }: SortDropdownProps): React.JSX.Element {
+  const [isOpen, setIsOpen] = useState(false)
+  const selectedConfig = SORT_OPTIONS.find((s) => s.value === selectedSort) || SORT_OPTIONS[0]
+
+  const renderIcon = (iconName: string, className: string): React.JSX.Element => {
+    switch (iconName) {
+      case 'arrow-up':
+        return (
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+            <line x1="12" y1="19" x2="12" y2="5" />
+            <polyline points="5 12 12 5 19 12" />
+          </svg>
+        )
+      case 'arrow-down':
+        return (
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <polyline points="19 12 12 19 5 12" />
+          </svg>
+        )
+      default:
+        return (
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+            <polygon points="12 2 2 7 12 12 22 7 12 2" />
+            <polyline points="2 17 12 22 22 17" />
+            <polyline points="2 12 12 17 22 12" />
+          </svg>
+        )
+    }
+  }
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex items-center gap-2 px-3 py-2 bg-white border-2 border-lavender-200 rounded-xl font-body text-sm text-gray-700 hover:border-lavender-300 transition-colors shadow-soft min-w-[160px]"
+      >
+        {renderIcon(selectedConfig.icon, 'text-lavender-300')}
+        <span className="flex-1 text-left truncate">{selectedConfig.label}</span>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={`text-lavender-300 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+
+      {isOpen && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setIsOpen(false)} />
+          <div className="absolute top-full left-0 mt-2 w-48 bg-white border-2 border-lavender-100 rounded-xl shadow-soft-lg z-20 py-2">
+            {SORT_OPTIONS.map((option) => {
+              const isSelected = selectedSort === option.value
+              return (
+                <button
+                  key={option.value}
+                  onClick={() => {
+                    onSelect(option.value)
+                    setIsOpen(false)
+                  }}
+                  className={`w-full px-4 py-2 text-left font-body text-sm hover:bg-lavender-50 transition-colors flex items-center gap-2 ${isSelected ? 'bg-lavender-50 text-lavender-400 font-medium' : 'text-gray-700'
+                    }`}
+                >
+                  <span className="w-5 h-5 flex items-center justify-center shrink-0">
+                    {isSelected && (
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    )}
+                  </span>
+                  {renderIcon(option.icon, 'text-lavender-300')}
+                  <span>{option.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+// ============================================================================
+// Date Filter Buttons Component
+// ============================================================================
+
+interface DateFilterButtonsProps {
+  selectedFilter: DateFilter
+  onSelect: (filter: DateFilter) => void
+}
+
+function DateFilterButtons({ selectedFilter, onSelect }: DateFilterButtonsProps): React.JSX.Element {
+  return (
+    <div className="flex items-center bg-white border-2 border-lavender-200 rounded-xl shadow-soft overflow-hidden">
+      {DATE_FILTER_OPTIONS.map((option, index) => {
+        const isSelected = selectedFilter === option.value
+        const isFirst = index === 0
+        const isLast = index === DATE_FILTER_OPTIONS.length - 1
+        
+        return (
+          <button
+            key={option.value}
+            onClick={() => onSelect(option.value)}
+            className={`px-3 py-2 font-body text-sm transition-colors ${
+              isSelected
+                ? 'bg-lavender-100 text-lavender-400 font-medium'
+                : 'text-gray-600 hover:bg-lavender-50'
+            } ${!isFirst ? 'border-l border-lavender-200' : ''} ${
+              isFirst ? 'rounded-l-lg' : ''
+            } ${isLast ? 'rounded-r-lg' : ''}`}
+          >
+            {option.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 function GoalFilterDropdown({
   goals,
   selectedGoalId,
@@ -231,11 +396,11 @@ function GoalFilterDropdown({
   const selectedOption = options.find((o) => o.id === selectedGoalId)
 
   return (
-    <div className="relative">
+    <div className="relative flex items-center">
       {/* Dropdown trigger */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-3 py-2 bg-white border-2 border-lavender-200 rounded-xl font-body text-sm text-gray-700 hover:border-lavender-300 transition-colors shadow-soft min-w-[180px]"
+        className="flex items-center gap-2 px-3 py-2 bg-white border-2 border-lavender-200 rounded-xl font-body text-sm text-gray-700 hover:border-lavender-300 transition-colors shadow-soft min-w-[120px] max-w-[200px]"
       >
         {/* Filter icon */}
         <svg
@@ -248,13 +413,13 @@ function GoalFilterDropdown({
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="text-lavender-300"
+          className="text-lavender-300 shrink-0"
         >
           <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
         </svg>
 
         {/* Selected label */}
-        <span className="flex-1 text-left truncate">
+        <span className="flex-1 text-left truncate min-w-0">
           {selectedOption ? selectedOption.label : 'All Goals'}
         </span>
 
@@ -269,7 +434,7 @@ function GoalFilterDropdown({
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className={`text-lavender-300 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+          className={`text-lavender-300 transition-transform shrink-0 ${isOpen ? 'rotate-180' : ''}`}
         >
           <polyline points="6 9 12 15 18 9" />
         </svg>
@@ -305,16 +470,15 @@ function GoalFilterDropdown({
           {/* Backdrop to close on click outside */}
           <div className="fixed inset-0 z-10" onClick={() => setIsOpen(false)} />
 
-          <div className="absolute top-full left-0 mt-2 w-72 bg-white border-2 border-lavender-100 rounded-xl shadow-soft-lg z-20 py-2 max-h-80 overflow-y-auto">
+          <div className="absolute top-full right-0 mt-2 w-72 bg-white border-2 border-lavender-100 rounded-xl shadow-soft-lg z-20 py-2 max-h-80 overflow-y-auto">
             {/* All option */}
             <button
               onClick={() => {
                 onSelect(null)
                 setIsOpen(false)
               }}
-              className={`w-full px-4 py-2 text-left font-body text-sm hover:bg-lavender-50 transition-colors flex items-center gap-2 ${
-                !selectedGoalId ? 'bg-lavender-50 text-lavender-400 font-medium' : 'text-gray-700'
-              }`}
+              className={`w-full px-4 py-2 text-left font-body text-sm hover:bg-lavender-50 transition-colors flex items-center gap-2 ${!selectedGoalId ? 'bg-lavender-50 text-lavender-400 font-medium' : 'text-gray-700'
+                }`}
             >
               <span className="w-5 h-5 flex items-center justify-center">
                 {!selectedGoalId && (
@@ -351,9 +515,8 @@ function GoalFilterDropdown({
                     onSelect(option.id)
                     setIsOpen(false)
                   }}
-                  className={`w-full px-4 py-2 text-left font-body text-sm hover:bg-lavender-50 transition-colors flex items-center gap-2 ${
-                    isSelected ? 'bg-lavender-50 text-lavender-400 font-medium' : 'text-gray-700'
-                  }`}
+                  className={`w-full px-4 py-2 text-left font-body text-sm hover:bg-lavender-50 transition-colors flex items-center gap-2 ${isSelected ? 'bg-lavender-50 text-lavender-400 font-medium' : 'text-gray-700'
+                    }`}
                   style={{ paddingLeft: `${16 + option.level * 16}px` }}
                 >
                   {/* Checkmark for selected */}
@@ -402,81 +565,18 @@ function GoalFilterDropdown({
 }
 
 // ============================================================================
-// Swimlane Component (for In Progress column)
-// ============================================================================
-
-interface SwimlaneProps {
-  config: SwimlaneConfig
-  actionPlans: ActionPlanWithProgress[]
-}
-
-function Swimlane({ config, actionPlans }: SwimlaneProps): React.JSX.Element {
-  // Make swimlane a drop target - drops to in_progress with specific substate indication
-  const { isOver, setNodeRef } = useDroppable({
-    id: `swimlane-${config.substate}`,
-    data: {
-      type: 'swimlane',
-      status: 'in_progress' as KanbanStatus,
-      substate: config.substate
-    }
-  })
-
-  // Highlight effect when dragging over
-  const highlightClass = isOver ? 'ring-2 ring-sky-300 ring-opacity-50 bg-sky-100/80' : ''
-
-  return (
-    <div
-      ref={setNodeRef}
-      className={`rounded-xl ${config.bgColor} p-3 mb-3 last:mb-0 transition-all duration-200 ${highlightClass}`}
-    >
-      {/* Swimlane Header */}
-      <div
-        className={`rounded-lg ${config.headerBgColor} px-3 py-2 mb-3 flex items-center justify-between`}
-      >
-        <div className="flex items-center gap-2">
-          <span className={`font-heading font-semibold text-sm ${config.textColor}`}>
-            {config.title}
-          </span>
-          <span className={`font-body text-xs ${config.textColor} opacity-70`}>
-            ({config.percentRange})
-          </span>
-        </div>
-        <span
-          className={`${config.headerBgColor} ${config.textColor} px-1.5 py-0.5 rounded-full text-xs font-semibold min-w-[20px] text-center`}
-        >
-          {actionPlans.length}
-        </span>
-      </div>
-
-      {/* Cards in swimlane */}
-      <div className="space-y-2 min-h-[40px]">
-        {actionPlans.length === 0 ? (
-          <div className="text-center py-2">
-            <p className={`font-body text-xs ${config.textColor} opacity-50`}>
-              {isOver ? 'Drop here' : 'No items'}
-            </p>
-          </div>
-        ) : (
-          actionPlans.map((plan) => <KanbanCard key={plan.id} actionPlan={plan} />)
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ============================================================================
-// Droppable Column Content Component (for non-swimlane columns)
+// Droppable Column Content Component
 // ============================================================================
 
 interface DroppableColumnContentProps {
   status: KanbanStatus
-  actionPlans: ActionPlanWithProgress[]
+  tasks: TaskWithContext[]
   borderColor: string
 }
 
 function DroppableColumnContent({
   status,
-  actionPlans,
+  tasks,
   borderColor
 }: DroppableColumnContentProps): React.JSX.Element {
   const { isOver, setNodeRef } = useDroppable({
@@ -495,35 +595,33 @@ function DroppableColumnContent({
       ref={setNodeRef}
       className={`flex-1 space-y-3 min-h-[200px] rounded-xl p-2 transition-all duration-200 ${highlightClass}`}
     >
-      {actionPlans.length === 0 && isOver && (
+      {tasks.length === 0 && isOver && (
         <div className="text-center py-8">
           <p className="font-body text-sm text-gray-400">Drop here</p>
         </div>
       )}
-      {actionPlans.map((plan) => (
-        <KanbanCard key={plan.id} actionPlan={plan} />
+      {tasks.map((task) => (
+        <TaskKanbanCard key={task.id} task={task} />
       ))}
     </div>
   )
 }
 
 // ============================================================================
-// Kanban Column Component
+// Kanban Column Component (for To-do and Complete)
 // ============================================================================
 
 interface KanbanColumnProps {
   config: ColumnConfig
-  actionPlans: ActionPlanWithProgress[]
-  getActionPlansBySubstate?: (substate: ActionPlanSubstate) => ActionPlanWithProgress[]
+  tasks: TaskWithContext[]
 }
 
 function KanbanColumn({
   config,
-  actionPlans,
-  getActionPlansBySubstate
+  tasks
 }: KanbanColumnProps): React.JSX.Element {
-  const isInProgressColumn = config.status === 'in_progress'
-
+  const ringColor = config.status === 'todo' ? 'ring-lavender-300' : 'ring-mint-300'
+  
   return (
     <div
       className={`rounded-2xl ${config.bgColor} p-4 min-h-[400px] flex flex-col`}
@@ -537,36 +635,74 @@ function KanbanColumn({
           <span
             className={`${config.countBgColor} ${config.textColor} px-2 py-0.5 rounded-full text-sm font-semibold min-w-[24px] text-center`}
           >
-            {actionPlans.length}
+            {tasks.length}
           </span>
         </div>
       </div>
 
-      {/* Swimlanes for In Progress column */}
-      {isInProgressColumn && getActionPlansBySubstate ? (
-        <div className="flex-1">
-          {SWIMLANE_CONFIG.map((swimlaneConfig) => {
-            // Filter action plans that are in_progress AND match this substate
-            const swimlanePlans = actionPlans.filter(
-              (plan) => plan.substate === swimlaneConfig.substate
-            )
-            return (
-              <Swimlane
-                key={swimlaneConfig.substate}
-                config={swimlaneConfig}
-                actionPlans={swimlanePlans}
-              />
-            )
-          })}
+      {/* Droppable content */}
+      <DroppableColumnContent
+        status={config.status}
+        tasks={tasks}
+        borderColor={ringColor}
+      />
+    </div>
+  )
+}
+
+// ============================================================================
+// In Progress Column Component (with sub-sections)
+// ============================================================================
+
+interface InProgressColumnProps {
+  getTasksByStatus: (status: KanbanStatus) => TaskWithContext[]
+}
+
+function InProgressColumn({ getTasksByStatus }: InProgressColumnProps): React.JSX.Element {
+  // Calculate total count across all in-progress sub-sections
+  const totalCount = IN_PROGRESS_SUBSECTIONS.reduce(
+    (sum, section) => sum + getTasksByStatus(section.status).length,
+    0
+  )
+
+  return (
+    <div className="rounded-2xl bg-sky-50 p-4 min-h-[400px] flex flex-col">
+      {/* Main Column Header */}
+      <div className="rounded-xl bg-sky-100 p-3 mb-4">
+        <div className="flex items-center justify-between">
+          <h3 className="font-heading font-bold text-sky-400">In Progress</h3>
+          <span className="bg-sky-200 text-sky-400 px-2 py-0.5 rounded-full text-sm font-semibold min-w-[24px] text-center">
+            {totalCount}
+          </span>
         </div>
-      ) : (
-        /* Droppable content for non-swimlane columns */
-        <DroppableColumnContent
-          status={config.status}
-          actionPlans={actionPlans}
-          borderColor={`ring-${config.status === 'todo' ? 'lavender' : 'mint'}-300`}
-        />
-      )}
+      </div>
+
+      {/* Sub-sections */}
+      <div className="flex-1 space-y-4">
+        {IN_PROGRESS_SUBSECTIONS.map((section) => {
+          const tasks = getTasksByStatus(section.status)
+          return (
+            <div key={section.status} className="flex flex-col">
+              {/* Sub-section Header */}
+              <div className={`flex items-center justify-between mb-2 px-2`}>
+                <h4 className={`font-body text-sm font-semibold ${section.textColor}`}>
+                  {section.title}
+                </h4>
+                <span className={`${section.textColor} text-xs font-medium`}>
+                  {tasks.length}
+                </span>
+              </div>
+              
+              {/* Sub-section Droppable Content */}
+              <DroppableColumnContent
+                status={section.status}
+                tasks={tasks}
+                borderColor={section.ringColor}
+              />
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -583,47 +719,125 @@ export function KanbanPage(): React.JSX.Element {
     isLoading,
     error,
     fetchActionPlans,
-    getActionPlanById,
-    updateActionPlanStatus
+    completeTask,
+    updateTaskKanbanStatus
   } = useActionPlansStore()
   const { goals, goalsById, fetchGoals } = useGoalsStore()
+
+  // Enable real-time updates for action plans
+  useActionPlansRealtime(user?.id)
 
   // Track actively dragging item for overlay
   const [activeId, setActiveId] = useState<string | null>(null)
 
-  // Get filter from URL params
+  // Get filter, sort, and date filter from URL params
   const filterGoalId = searchParams.get('filter')
+  const sortParam = searchParams.get('sort') as SortOption | null
+  const dateFilterParam = searchParams.get('date') as DateFilter | null
+  const currentSort: SortOption = sortParam && ['default', 'deadline_asc', 'deadline_desc'].includes(sortParam)
+    ? sortParam
+    : 'deadline_asc'
+  const currentDateFilter: DateFilter = dateFilterParam && ['all', 'today', 'tomorrow'].includes(dateFilterParam)
+    ? dateFilterParam
+    : 'all'
 
-  // Handle filter selection - update URL params
-  const handleFilterSelect = (goalId: string | null): void => {
+  // Helper to build URL params preserving all filters
+  const buildSearchParams = (
+    goalId: string | null,
+    sort: SortOption,
+    dateFilter: DateFilter
+  ): Record<string, string> => {
+    const newParams: Record<string, string> = {}
     if (goalId) {
-      setSearchParams({ filter: goalId })
-    } else {
-      setSearchParams({})
+      newParams.filter = goalId
     }
+    if (sort !== 'default') {
+      newParams.sort = sort
+    }
+    if (dateFilter !== 'all') {
+      newParams.date = dateFilter
+    }
+    return newParams
   }
 
-  // Compute filtered action plans based on selected goal
-  const filteredActionPlans = useMemo(() => {
-    if (!filterGoalId) {
-      return actionPlans
-    }
-
-    // Get all descendant goal IDs (including daily goals that have action plans)
-    const descendantGoalIds = getDescendantGoalIds(filterGoalId, goals)
-
-    // Filter action plans where their goal_id is in the descendant set
-    return actionPlans.filter((plan) => descendantGoalIds.has(plan.goal_id))
-  }, [actionPlans, filterGoalId, goals])
-
-  // Helper to get action plans by status from filtered list
-  const getFilteredActionPlansByStatus = (status: KanbanStatus): ActionPlanWithProgress[] => {
-    return filteredActionPlans.filter((p) => p.kanban_status === status)
+  // Handle filter selection - update URL params (preserve sort and date filter)
+  const handleFilterSelect = (goalId: string | null): void => {
+    setSearchParams(buildSearchParams(goalId, currentSort, currentDateFilter))
   }
 
-  // Helper to get action plans by substate from filtered list
-  const getFilteredActionPlansBySubstate = (substate: ActionPlanSubstate): ActionPlanWithProgress[] => {
-    return filteredActionPlans.filter((p) => p.substate === substate)
+  // Handle sort selection - update URL params (preserve filter and date filter)
+  const handleSortSelect = (sort: SortOption): void => {
+    setSearchParams(buildSearchParams(filterGoalId, sort, currentDateFilter))
+  }
+
+  // Handle date filter selection - update URL params (preserve filter and sort)
+  const handleDateFilterSelect = (dateFilter: DateFilter): void => {
+    setSearchParams(buildSearchParams(filterGoalId, currentSort, dateFilter))
+  }
+
+  // Extract all tasks from action plans with context
+  const allTasks = useMemo((): TaskWithContext[] => {
+    let tasks: TaskWithContext[] = []
+
+    // Filter action plans first if filter is applied
+    let filteredPlans = actionPlans
+    if (filterGoalId) {
+      const descendantGoalIds = getDescendantGoalIds(filterGoalId, goals)
+      filteredPlans = actionPlans.filter((plan) => descendantGoalIds.has(plan.goal_id))
+    }
+
+    for (const plan of filteredPlans) {
+      for (const phase of plan.phases) {
+        for (const task of phase.tasks) {
+          tasks.push({
+            ...task,
+            actionPlan: plan,
+            phaseName: phase.title
+          })
+        }
+      }
+    }
+
+    // Apply date filter
+    if (currentDateFilter !== 'all') {
+      const targetDate = currentDateFilter === 'today' ? getTodayString() : getTomorrowString()
+      tasks = tasks.filter((task) => {
+        if (!task.due_date) return false
+        // Compare just the date portion (YYYY-MM-DD)
+        const taskDate = task.due_date.split('T')[0]
+        return taskDate === targetDate
+      })
+    }
+
+    // Apply sort based on deadline
+    if (currentSort !== 'default') {
+      tasks.sort((a, b) => {
+        const goalA = goalsById[a.actionPlan.goal_id]
+        const goalB = goalsById[b.actionPlan.goal_id]
+        const deadlineA = goalA?.deadline
+        const deadlineB = goalB?.deadline
+
+        if (!deadlineA && !deadlineB) return 0
+        if (!deadlineA) return 1
+        if (!deadlineB) return -1
+
+        const dateA = new Date(deadlineA).getTime()
+        const dateB = new Date(deadlineB).getTime()
+
+        return currentSort === 'deadline_asc' ? dateA - dateB : dateB - dateA
+      })
+    }
+
+    return tasks
+  }, [actionPlans, filterGoalId, goals, currentSort, currentDateFilter, goalsById])
+
+  // Helper to get tasks by kanban column
+  // Column logic:
+  // - Completed tasks -> 'completed' column
+  // - Pending tasks from action plans -> shown in their action plan's kanban_status column
+  //   (todo, about_to_do, doing, almost_done)
+  const getTasksByColumn = (column: KanbanStatus): TaskWithContext[] => {
+    return allTasks.filter((task) => task.kanban_status === column)
   }
 
   // Configure sensors for drag detection
@@ -644,21 +858,22 @@ export function KanbanPage(): React.JSX.Element {
     }
   }, [user?.id, fetchActionPlans, fetchGoals])
 
-  // Check if there are any action plans (in total, regardless of filter)
+  // Check if there are any action plans (which contain tasks)
   const hasActionPlans = actionPlans.length > 0
 
-  // Check if filter results in empty (but there are action plans overall)
-  const isFilteredEmpty = hasActionPlans && filteredActionPlans.length === 0 && filterGoalId !== null
+  // Check if filter results in empty (either goal filter or date filter)
+  const hasActiveFilters = filterGoalId !== null || currentDateFilter !== 'all'
+  const isFilteredEmpty = hasActionPlans && allTasks.length === 0 && hasActiveFilters
 
-  // Get the active action plan for the drag overlay
-  const activeActionPlan = activeId ? getActionPlanById(activeId) : undefined
+  // Get the active task for the drag overlay
+  const activeTask = activeId ? allTasks.find((t) => t.id === activeId) : undefined
 
   // Handle drag start - track which item is being dragged
   const handleDragStart = (event: DragStartEvent): void => {
     setActiveId(event.active.id as string)
   }
 
-  // Handle drag end - update status in database
+  // Handle drag end - update task kanban status and completion
   const handleDragEnd = async (event: DragEndEvent): Promise<void> => {
     const { active, over } = event
 
@@ -666,33 +881,43 @@ export function KanbanPage(): React.JSX.Element {
 
     if (!over) return
 
-    const draggedPlanId = active.id as string
-    const draggedPlan = getActionPlanById(draggedPlanId)
+    const draggedTaskId = active.id as string
+    const draggedTask = allTasks.find((t) => t.id === draggedTaskId)
 
-    if (!draggedPlan) return
+    if (!draggedTask) return
 
     // Determine the target status from the drop zone
     const overData = over.data.current as
       | { type: 'column'; status: KanbanStatus }
-      | { type: 'swimlane'; status: KanbanStatus; substate: ActionPlanSubstate }
       | undefined
 
     if (!overData) return
 
-    const targetStatus = overData.status
+    const targetColumn = overData.status
+    const currentKanbanStatus = draggedTask.kanban_status
 
-    // Only update if the status actually changed
-    if (draggedPlan.kanban_status !== targetStatus) {
+    // Update task's kanban status if moving to a different column
+    if (currentKanbanStatus !== targetColumn) {
       try {
-        const result = await updateActionPlanStatus(draggedPlanId, targetStatus)
+        await updateTaskKanbanStatus(draggedTaskId, targetColumn)
+      } catch (err) {
+        console.error('Failed to update task kanban status:', err)
+      }
+    }
 
-        // Fire confetti for completion cascade
-        if (targetStatus === 'completed' && result.completedGoalIds.length > 0) {
-          fireCascadeConfetti(result.completedGoalIds, goalsById)
+    // If dragging to completed column, mark task as complete
+    // If dragging away from completed column, mark task as incomplete
+    const isCurrentlyCompleted = draggedTask.status === 'completed'
+    const shouldBeCompleted = targetColumn === 'completed'
+
+    if (isCurrentlyCompleted !== shouldBeCompleted) {
+      try {
+        await completeTask(draggedTaskId, shouldBeCompleted)
+        if (shouldBeCompleted) {
+          fireTaskConfetti()
         }
       } catch (err) {
-        // Error handling is done in the store with rollback
-        console.error('Failed to update action plan status:', err)
+        console.error('Failed to update task status:', err)
       }
     }
   }
@@ -712,13 +937,21 @@ export function KanbanPage(): React.JSX.Element {
               Kanban Board
             </h1>
             <p className="font-body text-gray-500 mt-1">
-              Track your action plans from start to finish
+              Track your tasks from start to finish
             </p>
           </div>
 
-          {/* Filter dropdown */}
+          {/* Filter and Sort controls */}
           {hasActionPlans && (
-            <div className="flex items-center">
+            <div className="flex items-center gap-3 flex-wrap">
+              <DateFilterButtons
+                selectedFilter={currentDateFilter}
+                onSelect={handleDateFilterSelect}
+              />
+              <SortDropdown
+                selectedSort={currentSort}
+                onSelect={handleSortSelect}
+              />
               <GoalFilterDropdown
                 goals={goals}
                 selectedGoalId={filterGoalId}
@@ -765,16 +998,23 @@ export function KanbanPage(): React.JSX.Element {
             </div>
           </div>
           <h3 className="font-heading text-lg font-bold text-gray-700 mb-2">
-            No matching action plans
+            No matching tasks
           </h3>
           <p className="font-body text-gray-500 text-center max-w-sm mb-4">
-            No action plans found for the selected goal filter.
+            {currentDateFilter === 'today'
+              ? "No tasks due today."
+              : currentDateFilter === 'tomorrow'
+              ? "No tasks due tomorrow."
+              : "No tasks found for the selected filters."}
           </p>
           <button
-            onClick={() => handleFilterSelect(null)}
+            onClick={() => {
+              handleFilterSelect(null)
+              handleDateFilterSelect('all')
+            }}
             className="px-4 py-2 bg-lavender-100 text-lavender-400 rounded-xl font-body text-sm font-medium hover:bg-lavender-200 transition-colors"
           >
-            Clear filter
+            Clear filters
           </button>
         </div>
       )}
@@ -788,22 +1028,26 @@ export function KanbanPage(): React.JSX.Element {
           onDragCancel={handleDragCancel}
         >
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {COLUMN_CONFIG.map((config) => (
-              <KanbanColumn
-                key={config.status}
-                config={config}
-                actionPlans={getFilteredActionPlansByStatus(config.status)}
-                getActionPlansBySubstate={
-                  config.status === 'in_progress' ? getFilteredActionPlansBySubstate : undefined
-                }
-              />
-            ))}
+            {/* To-do Column */}
+            <KanbanColumn
+              config={TODO_CONFIG}
+              tasks={getTasksByColumn('todo')}
+            />
+            
+            {/* In Progress Column with sub-sections */}
+            <InProgressColumn getTasksByStatus={getTasksByColumn} />
+            
+            {/* Complete Column */}
+            <KanbanColumn
+              config={COMPLETED_CONFIG}
+              tasks={getTasksByColumn('completed')}
+            />
           </div>
 
-          {/* Drag Overlay - shows the card being dragged with lift effect */}
+          {/* Drag Overlay - shows the task being dragged with lift effect */}
           <DragOverlay>
-            {activeActionPlan ? (
-              <KanbanCard actionPlan={activeActionPlan} isDragOverlay />
+            {activeTask ? (
+              <TaskKanbanCard task={activeTask} isDragOverlay />
             ) : null}
           </DragOverlay>
         </DndContext>

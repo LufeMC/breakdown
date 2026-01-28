@@ -4,6 +4,9 @@
  *
  * These functions are used by the breakdown orchestrator to persist
  * AI-generated goals and action plans to the database.
+ *
+ * IMPORTANT: These functions also update the Zustand stores to keep
+ * the UI in sync with database changes (live updates).
  */
 
 import { supabase } from '@renderer/lib/supabase'
@@ -15,10 +18,12 @@ import type {
   ActionPlanInsert,
   Phase,
   PhaseInsert,
+  Task,
   TaskInsert,
   BreakdownStatus
 } from '@renderer/types/database'
 import type { ActionPlanResult } from './orchestrator'
+import { useGoalsStore } from '@renderer/stores/useGoalsStore'
 
 // ============================================================================
 // Error Class
@@ -91,7 +96,12 @@ export async function saveSubGoals(goals: GoalInsert[]): Promise<Goal[]> {
     )
   }
 
-  return data as Goal[]
+  const savedGoals = data as Goal[]
+
+  // Update Zustand store for live UI updates
+  useGoalsStore.getState().addGoals(savedGoals)
+
+  return savedGoals
 }
 
 // ============================================================================
@@ -211,7 +221,8 @@ export async function saveActionPlan(
           estimated_minutes: task.estimated_minutes,
           energy_required: task.energy_required,
           status: 'pending' as const,
-          sort_order: taskIndex
+          sort_order: taskIndex,
+          due_date: task.due_date || null
         })
       })
     })
@@ -263,6 +274,17 @@ export async function updateGoalBreakdownStatus(
       goalId,
       error
     )
+  }
+
+  // Update Zustand store for live UI updates
+  const goalsStore = useGoalsStore.getState()
+  const existingGoal = goalsStore.goalsById[goalId]
+  if (existingGoal) {
+    const updatedGoal: Goal = { ...existingGoal, breakdown_status: status }
+    useGoalsStore.setState((state) => ({
+      goals: state.goals.map((g) => (g.id === goalId ? updatedGoal : g)),
+      goalsById: { ...state.goalsById, [goalId]: updatedGoal }
+    }))
   }
 }
 
@@ -446,6 +468,112 @@ export async function deleteChildGoals(parentGoalId: string): Promise<void> {
       `Failed to delete child goals: ${error.message}`,
       'save_goals',
       parentGoalId,
+      error
+    )
+  }
+}
+
+// ============================================================================
+// Task Operations
+// ============================================================================
+
+/**
+ * Add a single task to a phase.
+ *
+ * @param task - The task data to insert
+ * @returns The saved task with its generated ID
+ * @throws BreakdownDatabaseError if the insert fails
+ */
+export async function addTask(task: TaskInsert): Promise<Task> {
+  const { data, error } = await supabase.from('tasks').insert(task).select().single()
+
+  if (error) {
+    throw new BreakdownDatabaseError(
+      `Failed to add task: ${error.message}`,
+      'save_action_plan',
+      undefined,
+      error
+    )
+  }
+
+  if (!data) {
+    throw new BreakdownDatabaseError(
+      'Task was not returned after insert',
+      'save_action_plan',
+      undefined
+    )
+  }
+
+  return data as Task
+}
+
+/**
+ * Delete a single task.
+ *
+ * @param taskId - The task ID to delete
+ * @throws BreakdownDatabaseError if the delete fails
+ */
+export async function deleteTask(taskId: string): Promise<void> {
+  const { error } = await supabase.from('tasks').delete().eq('id', taskId)
+
+  if (error) {
+    throw new BreakdownDatabaseError(
+      `Failed to delete task: ${error.message}`,
+      'save_action_plan',
+      undefined,
+      error
+    )
+  }
+}
+
+// ============================================================================
+// Phase Operations
+// ============================================================================
+
+/**
+ * Add a new phase to an action plan.
+ *
+ * @param phase - The phase data to insert
+ * @returns The saved phase with its generated ID
+ * @throws BreakdownDatabaseError if the insert fails
+ */
+export async function addPhase(phase: PhaseInsert): Promise<Phase> {
+  const { data, error } = await supabase.from('phases').insert(phase).select().single()
+
+  if (error) {
+    throw new BreakdownDatabaseError(
+      `Failed to add phase: ${error.message}`,
+      'save_action_plan',
+      undefined,
+      error
+    )
+  }
+
+  if (!data) {
+    throw new BreakdownDatabaseError(
+      'Phase was not returned after insert',
+      'save_action_plan',
+      undefined
+    )
+  }
+
+  return data as Phase
+}
+
+/**
+ * Delete a phase and all its tasks (via FK cascade).
+ *
+ * @param phaseId - The phase ID to delete
+ * @throws BreakdownDatabaseError if the delete fails
+ */
+export async function deletePhase(phaseId: string): Promise<void> {
+  const { error } = await supabase.from('phases').delete().eq('id', phaseId)
+
+  if (error) {
+    throw new BreakdownDatabaseError(
+      `Failed to delete phase: ${error.message}`,
+      'save_action_plan',
+      undefined,
       error
     )
   }

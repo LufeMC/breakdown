@@ -13,9 +13,18 @@ import { useEffect, useState, useMemo } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useAuth } from '@renderer/contexts'
 import { useGoalsStore, useActionPlansStore } from '@renderer/stores'
-import { RegenerateActionPlanModal, SkeletonCard } from '@renderer/components'
+import {
+  RegenerateActionPlanModal,
+  SkeletonCard,
+  TaskEditModal,
+  AddTaskModal,
+  AddPhaseModal,
+  DeleteTaskModal,
+  DeletePhaseModal
+} from '@renderer/components'
+import type { TaskEditData } from '@renderer/components/TaskEditModal'
 import { fireTaskConfetti } from '@renderer/lib/confetti'
-import type { ActionPlanWithProgress } from '@renderer/stores/useActionPlansStore'
+import type { ActionPlanWithProgress, TaskFormData } from '@renderer/stores/useActionPlansStore'
 import type { Goal, Task, PhaseWithTasks, EnergyLevel } from '@renderer/types/database'
 
 // ============================================================================
@@ -142,7 +151,14 @@ interface PhaseAccordionProps {
   isExpanded: boolean
   onToggle: () => void
   onTaskToggle: (task: Task) => Promise<void>
+  onTaskEdit: (task: Task) => void
+  onTaskDelete: (task: Task) => void
+  onAddTask: (phaseId: string) => void
+  onDeletePhase: (phase: PhaseWithTasks) => void
   isCompletingTask: string | null
+  isUpdatingTask: string | null
+  isDeletingTask: string | null
+  isDeletingPhase: string | null
 }
 
 function PhaseAccordion({
@@ -150,50 +166,96 @@ function PhaseAccordion({
   isExpanded,
   onToggle,
   onTaskToggle,
-  isCompletingTask
+  onTaskEdit,
+  onTaskDelete,
+  onAddTask,
+  onDeletePhase,
+  isCompletingTask,
+  isUpdatingTask,
+  isDeletingTask,
+  isDeletingPhase
 }: PhaseAccordionProps): React.JSX.Element {
   const completedTasks = phase.tasks.filter((t) => t.status === 'completed').length
   const totalTasks = phase.tasks.length
   const progress = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0
+  const isPhaseDeleting = isDeletingPhase === phase.id
 
   return (
-    <div className="bg-white rounded-xl shadow-soft border-2 border-lavender-100 overflow-hidden">
+    <div className={`bg-white rounded-xl shadow-soft border-2 border-lavender-100 overflow-hidden ${isPhaseDeleting ? 'opacity-50' : ''}`}>
       {/* Accordion Header */}
-      <button
-        type="button"
-        onClick={onToggle}
-        className="w-full px-4 py-3 flex items-center justify-between hover:bg-lavender-50 transition-colors"
-        aria-expanded={isExpanded}
-      >
-        <div className="flex items-center gap-3">
-          {/* Expand/collapse icon */}
-          <svg
-            className={`w-5 h-5 text-gray-400 transition-transform duration-200 ${
-              isExpanded ? 'rotate-90' : ''
-            }`}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-          </svg>
-          {/* Phase title */}
-          <h3 className="font-heading font-semibold text-gray-800">{phase.title}</h3>
-        </div>
-
-        {/* Progress indicator */}
-        <div className="flex items-center gap-2">
-          <div className="w-16 h-2 bg-lavender-100 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-coral-200 rounded-full transition-all duration-300"
-              style={{ width: `${progress}%` }}
-            />
+      <div className="flex items-center">
+        <button
+          type="button"
+          onClick={onToggle}
+          className="flex-1 px-4 py-3 flex items-center justify-between hover:bg-lavender-50 transition-colors"
+          aria-expanded={isExpanded}
+        >
+          <div className="flex items-center gap-3">
+            {/* Expand/collapse icon */}
+            <svg
+              className={`w-5 h-5 text-gray-400 transition-transform duration-200 ${
+                isExpanded ? 'rotate-90' : ''
+              }`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+            {/* Phase title */}
+            <h3 className="font-heading font-semibold text-gray-800">{phase.title}</h3>
           </div>
-          <span className="font-body text-xs text-gray-500 min-w-[4rem] text-right">
-            {completedTasks}/{totalTasks} tasks
-          </span>
+
+          {/* Progress indicator */}
+          <div className="flex items-center gap-2">
+            <div className="w-16 h-2 bg-lavender-100 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-coral-200 rounded-full transition-all duration-300"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+            <span className="font-body text-xs text-gray-500 min-w-[4rem] text-right">
+              {completedTasks}/{totalTasks} tasks
+            </span>
+          </div>
+        </button>
+
+        {/* Phase action buttons */}
+        <div className="flex items-center gap-1 pr-3">
+          {/* Add task button */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onAddTask(phase.id)
+            }}
+            disabled={isPhaseDeleting}
+            className="p-1.5 rounded-lg text-gray-400 hover:text-mint-400 hover:bg-mint-50 transition-colors disabled:opacity-50"
+            aria-label="Add task to phase"
+            title="Add task"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+          </button>
+          {/* Delete phase button */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onDeletePhase(phase)
+            }}
+            disabled={isPhaseDeleting}
+            className="p-1.5 rounded-lg text-gray-400 hover:text-coral-400 hover:bg-coral-50 transition-colors disabled:opacity-50"
+            aria-label="Delete phase"
+            title="Delete phase"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
         </div>
-      </button>
+      </div>
 
       {/* Accordion Content */}
       {isExpanded && (
@@ -202,25 +264,27 @@ function PhaseAccordion({
             {phase.tasks.map((task) => {
               const isCompleted = task.status === 'completed'
               const isLoading = isCompletingTask === task.id
+              const isUpdating = isUpdatingTask === task.id
+              const isDeleting = isDeletingTask === task.id
               const energyStyle = ENERGY_BADGE_STYLES[task.energy_required]
 
               return (
                 <div
                   key={task.id}
-                  className={`flex items-start gap-3 p-3 rounded-lg transition-colors ${
+                  className={`group flex items-start gap-3 p-3 rounded-lg transition-colors ${
                     isCompleted ? 'bg-mint-50' : 'bg-lavender-50 hover:bg-lavender-100'
-                  }`}
+                  } ${isUpdating || isDeleting ? 'opacity-70' : ''}`}
                 >
                   {/* Checkbox */}
                   <button
                     type="button"
                     onClick={() => onTaskToggle(task)}
-                    disabled={isLoading}
+                    disabled={isLoading || isUpdating || isDeleting}
                     className={`flex-shrink-0 w-6 h-6 rounded-md border-2 flex items-center justify-center transition-colors mt-0.5 ${
                       isCompleted
                         ? 'bg-mint-200 border-mint-300 text-mint-400'
                         : 'border-lavender-300 hover:border-coral-300'
-                    } ${isLoading ? 'opacity-50 cursor-wait' : 'cursor-pointer'}`}
+                    } ${isLoading || isUpdating || isDeleting ? 'opacity-50 cursor-wait' : 'cursor-pointer'}`}
                     aria-label={isCompleted ? 'Mark as incomplete' : 'Mark as complete'}
                   >
                     {isLoading ? (
@@ -278,6 +342,41 @@ function PhaseAccordion({
                         {energyStyle.label}
                       </span>
                     </div>
+                  </div>
+
+                  {/* Task action buttons - visible on hover */}
+                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    {/* Edit button */}
+                    <button
+                      type="button"
+                      onClick={() => onTaskEdit(task)}
+                      disabled={isLoading || isUpdating || isDeleting}
+                      className="flex-shrink-0 p-1.5 rounded-lg text-gray-400 hover:text-coral-400 hover:bg-lavender-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      aria-label="Edit task"
+                      title="Edit task"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                        />
+                      </svg>
+                    </button>
+                    {/* Delete button */}
+                    <button
+                      type="button"
+                      onClick={() => onTaskDelete(task)}
+                      disabled={isLoading || isUpdating || isDeleting}
+                      className="flex-shrink-0 p-1.5 rounded-lg text-gray-400 hover:text-coral-400 hover:bg-coral-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      aria-label="Delete task"
+                      title="Delete task"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
                   </div>
                 </div>
               )
@@ -377,8 +476,18 @@ export function ActionPlanDetailPage(): React.JSX.Element {
     fetchActionPlans,
     completeTask,
     isCompletingTask,
+    updateTask,
+    isUpdatingTask,
     regenerateActionPlan,
-    isRegenerating
+    isRegenerating,
+    addNewTask,
+    deleteTaskById,
+    addNewPhase,
+    deletePhaseById,
+    isAddingTask,
+    isDeletingTask,
+    isAddingPhase,
+    isDeletingPhase
   } = useActionPlansStore()
 
   const { isLoading: isLoadingGoals, fetchGoals, getAncestors } = useGoalsStore()
@@ -390,6 +499,26 @@ export function ActionPlanDetailPage(): React.JSX.Element {
   // Regeneration modal state
   const [showRegenerateModal, setShowRegenerateModal] = useState(false)
 
+  // Task edit modal state
+  const [editingTask, setEditingTask] = useState<Task | null>(null)
+  const [showEditModal, setShowEditModal] = useState(false)
+
+  // Add task modal state
+  const [addTaskPhaseId, setAddTaskPhaseId] = useState<string | null>(null)
+  const [addTaskPhaseTitle, setAddTaskPhaseTitle] = useState('')
+  const [showAddTaskModal, setShowAddTaskModal] = useState(false)
+
+  // Add phase modal state
+  const [showAddPhaseModal, setShowAddPhaseModal] = useState(false)
+
+  // Delete task modal state
+  const [deletingTask, setDeletingTask] = useState<Task | null>(null)
+  const [showDeleteTaskModal, setShowDeleteTaskModal] = useState(false)
+
+  // Delete phase modal state
+  const [deletingPhase, setDeletingPhase] = useState<PhaseWithTasks | null>(null)
+  const [showDeletePhaseModal, setShowDeletePhaseModal] = useState(false)
+
   // Fetch data on mount
   useEffect(() => {
     if (user?.id) {
@@ -398,9 +527,13 @@ export function ActionPlanDetailPage(): React.JSX.Element {
     }
   }, [user?.id, fetchActionPlans, fetchGoals])
 
-  // Find the action plan
+  // Find the action plan by ID or by goal_id (goals page uses goal_id in URL)
   const actionPlan: ActionPlanWithProgress | undefined = useMemo(() => {
-    return actionPlans.find((p) => p.id === id)
+    // First try to find by action plan ID
+    const byId = actionPlans.find((p) => p.id === id)
+    if (byId) return byId
+    // If not found, try to find by goal_id (for navigation from goals page)
+    return actionPlans.find((p) => p.goal_id === id)
   }, [actionPlans, id])
 
   // Set initial phase expansion state (all expanded by default)
@@ -473,6 +606,103 @@ export function ActionPlanDetailPage(): React.JSX.Element {
       setInitialExpansionSet(false)
     } catch (err) {
       console.error('Failed to regenerate action plan:', err)
+      // Error is set in the store, modal stays open for retry
+    }
+  }
+
+  // Handle task edit button click - opens the edit modal
+  const handleTaskEdit = (task: Task): void => {
+    setEditingTask(task)
+    setShowEditModal(true)
+  }
+
+  // Handle task save from edit modal
+  const handleTaskSave = async (taskId: string, updates: TaskEditData): Promise<void> => {
+    try {
+      await updateTask(taskId, updates)
+      setShowEditModal(false)
+      setEditingTask(null)
+    } catch (err) {
+      console.error('Failed to update task:', err)
+      // Error is set in the store, modal stays open for retry
+    }
+  }
+
+  // Handle add task button click - opens the add task modal
+  const handleAddTaskClick = (phaseId: string): void => {
+    const phase = actionPlan?.phases.find((p) => p.id === phaseId)
+    if (phase) {
+      setAddTaskPhaseId(phaseId)
+      setAddTaskPhaseTitle(phase.title)
+      setShowAddTaskModal(true)
+    }
+  }
+
+  // Handle add task save from modal
+  const handleAddTaskSave = async (taskData: TaskFormData): Promise<void> => {
+    if (!addTaskPhaseId) return
+    try {
+      await addNewTask(addTaskPhaseId, taskData)
+      setShowAddTaskModal(false)
+      setAddTaskPhaseId(null)
+      setAddTaskPhaseTitle('')
+    } catch (err) {
+      console.error('Failed to add task:', err)
+      // Error is set in the store, modal stays open for retry
+    }
+  }
+
+  // Handle delete task button click - opens the delete task modal
+  const handleDeleteTaskClick = (task: Task): void => {
+    setDeletingTask(task)
+    setShowDeleteTaskModal(true)
+  }
+
+  // Handle delete task confirm from modal
+  const handleDeleteTaskConfirm = async (taskId: string): Promise<void> => {
+    try {
+      await deleteTaskById(taskId)
+      setShowDeleteTaskModal(false)
+      setDeletingTask(null)
+    } catch (err) {
+      console.error('Failed to delete task:', err)
+      // Error is set in the store, modal stays open for retry
+    }
+  }
+
+  // Handle add phase button click - opens the add phase modal
+  const handleAddPhaseClick = (): void => {
+    setShowAddPhaseModal(true)
+  }
+
+  // Handle add phase save from modal
+  const handleAddPhaseSave = async (title: string): Promise<void> => {
+    if (!actionPlan) return
+    try {
+      const savedPhase = await addNewPhase(actionPlan.id, title)
+      setShowAddPhaseModal(false)
+      // Expand the newly created phase
+      setExpandedPhases((prev) => ({ ...prev, [savedPhase.id]: true }))
+    } catch (err) {
+      console.error('Failed to add phase:', err)
+      // Error is set in the store, modal stays open for retry
+    }
+  }
+
+  // Handle delete phase button click - opens the delete phase modal
+  const handleDeletePhaseClick = (phase: PhaseWithTasks): void => {
+    setDeletingPhase(phase)
+    setShowDeletePhaseModal(true)
+  }
+
+  // Handle delete phase confirm from modal
+  const handleDeletePhaseConfirm = async (phaseId: string): Promise<void> => {
+    try {
+      await deletePhaseById(phaseId)
+      setShowDeletePhaseModal(false)
+      setDeletingPhase(null)
+    } catch (err) {
+      console.error('Failed to delete phase:', err)
       // Error is set in the store, modal stays open for retry
     }
   }
@@ -607,7 +837,14 @@ export function ActionPlanDetailPage(): React.JSX.Element {
             isExpanded={expandedPhases[phase.id] || false}
             onToggle={() => togglePhase(phase.id)}
             onTaskToggle={handleTaskToggle}
+            onTaskEdit={handleTaskEdit}
+            onTaskDelete={handleDeleteTaskClick}
+            onAddTask={handleAddTaskClick}
+            onDeletePhase={handleDeletePhaseClick}
             isCompletingTask={isCompletingTask}
+            isUpdatingTask={isUpdatingTask}
+            isDeletingTask={isDeletingTask}
+            isDeletingPhase={isDeletingPhase}
           />
         ))}
 
@@ -624,8 +861,32 @@ export function ActionPlanDetailPage(): React.JSX.Element {
                 />
               </svg>
             </div>
-            <p className="font-body text-gray-400">No phases in this action plan</p>
+            <p className="font-body text-gray-400 mb-4">No phases in this action plan</p>
+            <button
+              onClick={handleAddPhaseClick}
+              disabled={isAddingPhase === actionPlan.id}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-body font-medium text-white bg-coral-300 hover:bg-coral-400 transition-colors disabled:opacity-50"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+              </svg>
+              Add First Phase
+            </button>
           </div>
+        )}
+
+        {/* Add Phase button - shown when there are phases */}
+        {actionPlan.phases.length > 0 && (
+          <button
+            onClick={handleAddPhaseClick}
+            disabled={isAddingPhase === actionPlan.id}
+            className="w-full py-3 border-2 border-dashed border-lavender-200 rounded-xl text-lavender-400 hover:border-coral-300 hover:text-coral-400 hover:bg-coral-50/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 font-body font-medium"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            Add Phase
+          </button>
         )}
       </div>
 
@@ -636,6 +897,64 @@ export function ActionPlanDetailPage(): React.JSX.Element {
         onConfirm={handleRegenerateConfirm}
         isLoading={isRegenerating === id}
         goalTitle={actionPlan.goal.title}
+      />
+
+      {/* Task Edit Modal */}
+      <TaskEditModal
+        task={editingTask}
+        isOpen={showEditModal}
+        onClose={() => {
+          setShowEditModal(false)
+          setEditingTask(null)
+        }}
+        onSave={handleTaskSave}
+        isLoading={isUpdatingTask === editingTask?.id}
+      />
+
+      {/* Add Task Modal */}
+      <AddTaskModal
+        isOpen={showAddTaskModal}
+        onClose={() => {
+          setShowAddTaskModal(false)
+          setAddTaskPhaseId(null)
+          setAddTaskPhaseTitle('')
+        }}
+        onSave={handleAddTaskSave}
+        isLoading={isAddingTask === addTaskPhaseId}
+        phaseTitle={addTaskPhaseTitle}
+      />
+
+      {/* Add Phase Modal */}
+      <AddPhaseModal
+        isOpen={showAddPhaseModal}
+        onClose={() => setShowAddPhaseModal(false)}
+        onSave={handleAddPhaseSave}
+        isLoading={isAddingPhase === actionPlan.id}
+        actionPlanObjective={actionPlan.objective}
+      />
+
+      {/* Delete Task Modal */}
+      <DeleteTaskModal
+        task={deletingTask}
+        isOpen={showDeleteTaskModal}
+        onClose={() => {
+          setShowDeleteTaskModal(false)
+          setDeletingTask(null)
+        }}
+        onConfirm={handleDeleteTaskConfirm}
+        isLoading={isDeletingTask === deletingTask?.id}
+      />
+
+      {/* Delete Phase Modal */}
+      <DeletePhaseModal
+        phase={deletingPhase}
+        isOpen={showDeletePhaseModal}
+        onClose={() => {
+          setShowDeletePhaseModal(false)
+          setDeletingPhase(null)
+        }}
+        onConfirm={handleDeletePhaseConfirm}
+        isLoading={isDeletingPhase === deletingPhase?.id}
       />
     </div>
   )

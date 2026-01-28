@@ -7,8 +7,11 @@
   "license": "MIT",
   "scripts": {
     "dev": "electron-vite dev",
+    "dev:web": "vite --config vite.config.mts",
     "build": "electron-vite build",
+    "build:web": "vite build --config vite.config.mts",
     "preview": "electron-vite preview",
+    "preview:web": "vite preview --config vite.config.mts",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
@@ -110,6 +113,7 @@
     "electron-builder": "^26.4.0",
     "electron-vite": "^2.3.0",
     "postcss": "^8.5.6",
+    "@tailwindcss/vite": "^4.1.18",
     "tailwindcss": "^4.1.18",
     "typescript": "^5.7.3",
     "vite": "^5.4.11"

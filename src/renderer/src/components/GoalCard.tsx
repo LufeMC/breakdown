@@ -22,6 +22,10 @@ export interface GoalCardProps {
   onEdit?: (goal: Goal) => void
   onDelete?: (goal: Goal) => void
   onRegenerate?: (goal: Goal) => void
+  /** Called when user wants to retry action plan generation for a failed daily goal */
+  onRetryActionPlan?: (goal: Goal) => void
+  /** Whether an action plan retry is in progress for this goal */
+  isRetryingActionPlan?: boolean
 }
 
 // ============================================================================
@@ -333,7 +337,14 @@ function BreakdownStatusBadge({ status }: BreakdownStatusBadgeProps): React.JSX.
 // GoalCard Component
 // ============================================================================
 
-export function GoalCard({ goal, onEdit, onDelete, onRegenerate }: GoalCardProps): React.JSX.Element {
+export function GoalCard({ 
+  goal, 
+  onEdit, 
+  onDelete, 
+  onRegenerate,
+  onRetryActionPlan,
+  isRetryingActionPlan = false
+}: GoalCardProps): React.JSX.Element {
   const [isExpanded, setIsExpanded] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
 
@@ -378,6 +389,15 @@ export function GoalCard({ goal, onEdit, onDelete, onRegenerate }: GoalCardProps
     e.stopPropagation()
     onRegenerate?.(goal)
   }
+
+  // Handle retry action plan click
+  const handleRetryActionPlanClick = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    onRetryActionPlan?.(goal)
+  }
+
+  // Can retry action plan if: daily goal with failed breakdown status
+  const canRetryActionPlan = isDailyGoal && goal.breakdown_status === 'failed' && onRetryActionPlan
 
   return (
     <div
@@ -454,6 +474,20 @@ export function GoalCard({ goal, onEdit, onDelete, onRegenerate }: GoalCardProps
                   <RefreshIcon />
                 </button>
               )}
+              {canRetryActionPlan && (
+                <button
+                  onClick={handleRetryActionPlanClick}
+                  disabled={isRetryingActionPlan}
+                  className={`p-1.5 rounded-lg transition-colors ${
+                    isRetryingActionPlan
+                      ? 'text-gray-300 cursor-not-allowed'
+                      : 'text-gray-400 hover:text-coral-400 hover:bg-coral-50'
+                  }`}
+                  title="Retry action plan generation"
+                >
+                  {isRetryingActionPlan ? <SpinnerIcon /> : <RefreshIcon />}
+                </button>
+              )}
               {onDelete && (
                 <button
                   onClick={handleDeleteClick}
@@ -493,14 +527,50 @@ export function GoalCard({ goal, onEdit, onDelete, onRegenerate }: GoalCardProps
             </Link>
           )}
 
-          {/* Daily Goals: No Action Plan yet */}
-          {isDailyGoal && goal.breakdown_status !== 'ready' && (
+          {/* Daily Goals: Breaking down */}
+          {isDailyGoal && goal.breakdown_status === 'breaking_down' && (
+            <div className="flex items-center gap-2 text-sm text-sky-500">
+              <SpinnerIcon />
+              <span>Action Plan is being generated...</span>
+            </div>
+          )}
+
+          {/* Daily Goals: Failed - show retry button */}
+          {isDailyGoal && goal.breakdown_status === 'failed' && (
+            <div className="space-y-3">
+              <p className="text-sm text-coral-400">
+                Action Plan generation failed.
+              </p>
+              {canRetryActionPlan && (
+                <button
+                  onClick={handleRetryActionPlanClick}
+                  disabled={isRetryingActionPlan}
+                  className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg font-medium text-sm transition-colors ${
+                    isRetryingActionPlan
+                      ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                      : 'bg-coral-100 text-coral-400 hover:bg-coral-200'
+                  }`}
+                >
+                  {isRetryingActionPlan ? (
+                    <>
+                      <SpinnerIcon />
+                      Retrying...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshIcon />
+                      Retry Action Plan
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Daily Goals: Pending */}
+          {isDailyGoal && goal.breakdown_status === 'pending' && (
             <p className="text-sm text-gray-500 italic">
-              {goal.breakdown_status === 'breaking_down'
-                ? 'Action Plan is being generated...'
-                : goal.breakdown_status === 'failed'
-                  ? 'Action Plan generation failed. Try regenerating.'
-                  : 'No Action Plan yet. Breakdown will generate one.'}
+              No Action Plan yet. Breakdown will generate one.
             </p>
           )}
 

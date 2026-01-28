@@ -36,7 +36,10 @@ export function useTrayIntegration(): void {
   useEffect(() => {
     if (!isTrayAPIAvailable()) return
 
-    const inProgressCount = actionPlans.filter((plan) => plan.kanban_status === 'in_progress').length
+    // Count all "in progress" statuses (about_to_do, doing, almost_done)
+    const inProgressCount = actionPlans.filter((plan) => 
+      ['about_to_do', 'doing', 'almost_done'].includes(plan.kanban_status)
+    ).length
     window.api.updateTrayBadge(inProgressCount)
   }, [actionPlans])
 

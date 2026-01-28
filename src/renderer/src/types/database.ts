@@ -13,7 +13,7 @@ export type GoalStatus = 'active' | 'completed' | 'dropped';
 
 export type BreakdownStatus = 'pending' | 'breaking_down' | 'ready' | 'failed';
 
-export type KanbanStatus = 'todo' | 'in_progress' | 'completed';
+export type KanbanStatus = 'todo' | 'about_to_do' | 'doing' | 'almost_done' | 'completed';
 
 export type PhaseStatus = 'pending' | 'in_progress' | 'completed';
 
@@ -22,6 +22,8 @@ export type TaskStatus = 'pending' | 'completed';
 export type EnergyLevel = 'low' | 'medium' | 'high';
 
 export type RecommendationStatus = 'pending' | 'accepted' | 'dismissed' | 'hidden';
+
+export type RecurrenceType = 'daily' | 'weekly' | 'monthly';
 
 // ============================================================================
 // Table Types
@@ -42,6 +44,8 @@ export interface Goal {
   status: GoalStatus;
   breakdown_status: BreakdownStatus;
   is_ai_generated: boolean;
+  recurring_template_id: string | null;
+  instance_date: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -87,7 +91,9 @@ export interface Task {
   estimated_minutes: number;
   energy_required: EnergyLevel;
   status: TaskStatus;
+  kanban_status: KanbanStatus;
   sort_order: number;
+  due_date: string | null;
   created_at: string;
   completed_at: string | null;
 }
@@ -133,6 +139,26 @@ export interface Reflection {
   updated_at: string;
 }
 
+/**
+ * RecurringGoalTemplate - Template for repeatable goals
+ * Stores recurrence pattern and links to template goal for cloning
+ */
+export interface RecurringGoalTemplate {
+  id: string;
+  user_id: string;
+  title: string;
+  context: string | null;
+  recurrence_type: RecurrenceType;
+  days_of_week: number[] | null;   // For weekly: [1,3,5] = Mon,Wed,Fri (1=Mon, 7=Sun)
+  days_of_month: number[] | null;  // For monthly: [1,15] = 1st and 15th
+  template_goal_id: string | null;
+  breakdown_status: BreakdownStatus;
+  is_active: boolean;
+  last_instance_date: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 // ============================================================================
 // Insert Types (for creating new records)
 // ============================================================================
@@ -158,6 +184,7 @@ export type TaskInsert = Omit<Task, 'id' | 'created_at' | 'completed_at'> & {
   id?: string;
   created_at?: string;
   completed_at?: string | null;
+  due_date?: string | null;
 };
 
 export type DailyStateInsert = Omit<DailyState, 'id' | 'created_at'> & {
@@ -174,6 +201,13 @@ export type ReflectionInsert = Omit<Reflection, 'id' | 'created_at' | 'updated_a
   id?: string;
   created_at?: string;
   updated_at?: string;
+};
+
+export type RecurringGoalTemplateInsert = Omit<RecurringGoalTemplate, 'id' | 'created_at' | 'updated_at' | 'last_instance_date'> & {
+  id?: string;
+  created_at?: string;
+  updated_at?: string;
+  last_instance_date?: string | null;
 };
 
 // ============================================================================
@@ -193,6 +227,8 @@ export type DailyStateUpdate = Partial<Omit<DailyState, 'id' | 'user_id' | 'date
 export type DailyRecommendationUpdate = Partial<Omit<DailyRecommendation, 'id' | 'user_id' | 'date' | 'action_plan_id' | 'created_at'>>;
 
 export type ReflectionUpdate = Partial<Omit<Reflection, 'id' | 'user_id' | 'week_start' | 'created_at'>>;
+
+export type RecurringGoalTemplateUpdate = Partial<Omit<RecurringGoalTemplate, 'id' | 'user_id' | 'created_at'>>;
 
 // ============================================================================
 // Extended Types (with relations)
@@ -226,4 +262,12 @@ export interface GoalWithHierarchy extends Goal {
  */
 export interface DailyRecommendationWithPlan extends DailyRecommendation {
   action_plan: ActionPlan;
+}
+
+/**
+ * RecurringGoalTemplate with template goal and action plan details
+ */
+export interface RecurringGoalTemplateWithDetails extends RecurringGoalTemplate {
+  template_goal: Goal | null;
+  template_action_plan: ActionPlanWithDetails | null;
 }
