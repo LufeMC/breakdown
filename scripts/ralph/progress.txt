@@ -1062,3 +1062,22 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Tray context menu navigation sends 'navigate' event to renderer via `mainWindow.webContents.send()`
   - Check `typeof window.api?.updateTrayBadge === 'function'` before using to handle non-Electron environments
 ---
+
+## 2026-01-27 - US-062
+- What was implemented: Configured electron-builder for distributable app packages across all platforms
+- Files changed:
+  - `package.json` - Added electron-builder devDependency, build configuration, and scripts (build:mac, build:win, build:linux, dist)
+  - `package-lock.json` - Updated with electron-builder and dependencies
+  - `build/icon.png` - Created 512x512 PNG app icon with pastel Breakdown branding
+  - `scripts/generate-icon.js` - Node.js script for generating PNG icons programmatically
+- **Learnings for future iterations:**
+  - electron-builder uses `build` section in package.json for configuration
+  - App icons: put 512x512+ PNG in `build/icon.png`, electron-builder converts to .icns/.ico automatically
+  - Build scripts: `build:unpack` for directory output, `build:mac/win/linux` for platform-specific, `dist` for all platforms
+  - macOS config: use `target: "dmg"` with `arch: ["x64", "arm64"]` for universal binary
+  - Windows config: use `target: "nsis"` for installer, supports `oneClick`, `perMachine`, etc.
+  - Linux config: use `target: "AppImage"` for portable distribution
+  - `build:unpack` is useful for testing without creating final installer
+  - electron-builder downloads Electron binaries automatically during build
+  - Distribution outputs go to `dist/` directory
+---
