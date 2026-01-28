@@ -394,3 +394,110 @@ export class ActionPlanGeneratorError extends Error {
     this.name = 'ActionPlanGeneratorError'
   }
 }
+
+// ============================================================================
+// Main Functions
+// ============================================================================
+
+import { getJSONCompletion, LLMError, isLLMConfigured } from '@renderer/lib/llm'
+
+/**
+ * Generates an Action Plan for a daily goal.
+ *
+ * This function calls the LLM to analyze the daily goal and either:
+ * 1. Return clarifying questions if the goal is too vague
+ * 2. Return a complete Action Plan with phases and time-boxed tasks
+ *
+ * @param input - The daily goal data to generate an action plan for
+ * @returns The action plan result with plan structure or clarifying questions
+ * @throws ActionPlanGeneratorError if the generation fails
+ * @throws LLMError if the LLM call fails
+ *
+ * @example
+ * ```typescript
+ * const result = await generateActionPlan({
+ *   daily_goal_title: 'Set up user authentication',
+ *   deadline: '2024-01-15',
+ *   context: 'Using React and Supabase',
+ *   parent_chain: [
+ *     { title: 'Launch MVP', horizon: 'quarterly', deadline: '2024-03-31' }
+ *   ]
+ * })
+ *
+ * if (result.output.needs_clarification) {
+ *   // Show questions to user
+ *   console.log(result.output.questions)
+ * } else {
+ *   // Use the generated action plan
+ *   console.log(result.output.action_plan)
+ * }
+ * ```
+ */
+export async function generateActionPlan(
+  input: ActionPlanGeneratorInput
+): Promise<ActionPlanGeneratorResult> {
+  // Check if LLM is configured
+  if (!isLLMConfigured()) {
+    throw new ActionPlanGeneratorError(
+      'OpenAI API key is not configured. Please set VITE_OPENAI_API_KEY in your .env file.'
+    )
+  }
+
+  // Generate the user prompt
+  const userPrompt = generateActionPlanUserPrompt(input)
+
+  try {
+    // Call the LLM with validation
+    const result = await getJSONCompletion<ActionPlanGeneratorOutput>({
+      systemPrompt: ACTION_PLAN_GENERATOR_SYSTEM_PROMPT,
+      userPrompt,
+      validate: isValidActionPlanGeneratorOutput
+    })
+
+    return {
+      output: result.data,
+      usage: result.usage
+    }
+  } catch (error) {
+    // Re-throw LLM errors as-is
+    if (error instanceof LLMError) {
+      throw error
+    }
+
+    // Wrap other errors
+    throw new ActionPlanGeneratorError('Failed to generate action plan', error)
+  }
+}
+
+/**
+ * Generates an Action Plan with additional context from user answers to clarifying questions.
+ *
+ * This is used when the first generation attempt returned needs_clarification: true
+ * and the user has answered the questions.
+ *
+ * @param input - The original daily goal data
+ * @param questions - The clarifying questions that were asked
+ * @param answers - The user's answers to the questions
+ * @returns The action plan result with a complete plan
+ */
+export async function generateActionPlanWithAnswers(
+  input: ActionPlanGeneratorInput,
+  questions: ClarifyingQuestion[],
+  answers: string[]
+): Promise<ActionPlanGeneratorResult> {
+  // Build additional context from questions and answers
+  const qaContext = questions
+    .map((q, i) => `Q: ${q.question}\nA: ${answers[i] || 'No answer provided'}`)
+    .join('\n\n')
+
+  // Append the Q&A to the context
+  const updatedInput: ActionPlanGeneratorInput = {
+    ...input,
+    context: input.context
+      ? `${input.context}\n\n## Clarification\n${qaContext}`
+      : `## Clarification\n${qaContext}`
+  }
+
+  // Call generateActionPlan with the updated context
+  return generateActionPlan(updatedInput)
+}
