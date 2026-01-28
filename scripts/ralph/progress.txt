@@ -647,3 +647,21 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - `getActionPlansBySubstate` from store is available but filtering is done inline for simplicity
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-28 - US-040
+- What was implemented: Created KanbanCard component with all acceptance criteria features
+- Files changed:
+  - `src/renderer/src/components/KanbanCard.tsx` - New component with full implementation
+  - `src/renderer/src/components/index.ts` - Added KanbanCard export
+  - `src/renderer/src/pages/KanbanPage.tsx` - Updated to import and use new KanbanCard component
+- **Learnings for future iterations:**
+  - KanbanCard component is reusable: import as `import { KanbanCard } from '@renderer/components'`
+  - Props: `actionPlan: ActionPlanWithProgress`, optional `onClick?: (plan) => void`
+  - Uses `getAncestors(goalId)` from useGoalsStore to build parent chain (root > ... > immediate parent)
+  - Parent chain display uses `›` separator for readability
+  - Border color based on quarterly goal ID hash using `QUARTERLY_COLORS` array for stable consistent colors
+  - Deadline formatting: shows "Overdue", "Today", "Tomorrow", "X days" only if within 7 days
+  - Deadline badge styling varies by urgency: coral for overdue, peach for ≤1 day, sky for ≤3 days, lavender otherwise
+  - Card is accessible with role="button", tabIndex=0, and keyboard support (Enter/Space)
+  - Manual browser verification needed (no dev-browser skill available)
+---
