@@ -23,6 +23,13 @@ Started: Tue Jan 27 18:58:08 PST 2026
 - Breakdown orchestrator in `src/renderer/src/lib/breakdown/orchestrator.ts` - use `cascadeBreakdown()` for goal breakdown, handles clarification flow
 - Breakdown database operations in `src/renderer/src/lib/breakdown/database.ts` - use `saveSubGoals()`, `saveActionPlan()`, and status update helpers
 - UI components in `src/renderer/src/components/` - import as `import { ComponentName } from '@renderer/components'`
+- React hooks in `src/renderer/src/hooks/` - import as `import { useHookName } from '@renderer/hooks'`
+- React contexts in `src/renderer/src/contexts/` - import as `import { ContextName, useContextName } from '@renderer/contexts'`
+- Use `useBreakdownFlow()` hook for managing breakdown flow state, or `useBreakdownContext()` if within `BreakdownProvider`
+- Breakdown flow handles clarification automatically: when AI needs info, modal appears; after answers, breakdown continues
+- Pages in `src/renderer/src/pages/` - import as `import { PageName } from '@renderer/pages'`
+- Use `react-router-dom` for routing: `BrowserRouter`, `Routes`, `Route`, `Link`
+- Form validation pattern: track `touched` state, show errors only after blur or submit
 
 ---
 
@@ -364,5 +371,45 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Submit button disabled until all questions answered (option selected or Other text provided)
   - Uses `ClarifyingQuestion` type from `@renderer/lib/agents/goalBreakdown`
   - Helper `parseOptionText()` removes leading letters like "A)" from option strings if present
+  - Manual browser verification needed (no dev-browser skill available)
+---
+
+## 2026-01-28 - US-024
+- What was implemented: Integrated clarifying questions into the breakdown flow
+- Files changed:
+  - `src/renderer/src/hooks/useBreakdownFlow.ts` - New hook for breakdown flow state management
+  - `src/renderer/src/hooks/index.ts` - Barrel export for hooks
+  - `src/renderer/src/contexts/BreakdownContext.tsx` - Context provider with auto-modal rendering
+  - `src/renderer/src/contexts/index.ts` - Barrel export for contexts
+- **Learnings for future iterations:**
+  - `useBreakdownFlow()` hook manages full breakdown lifecycle: start, clarify, save, complete/fail
+  - `BreakdownProvider` wraps app and auto-renders `ClarifyingQuestionsModal` when clarification needed
+  - `useBreakdownContext()` provides hook access within BreakdownProvider
+  - Flow supports multiple clarification rounds (tracks `clarificationRound` number)
+  - `startBreakdown(goal, { userId, ancestors?, additionalContext?, onComplete? })` begins the flow
+  - `submitAnswers(answers)` continues breakdown after user provides answers
+  - `cancel()` aborts breakdown and marks goal as failed in database
+  - Status progression: idle → breaking_down → awaiting_clarification → processing_answers → saving → completed|failed
+  - Context ref pattern used to preserve options/callbacks between clarification rounds
+  - No `onClarifyingQuestions` callback passed to orchestrator - instead returns `clarification_state` for UI handling
+---
+
+## 2026-01-28 - US-025
+- What was implemented: Created registration page UI with email/password form and validation
+- Files changed:
+  - `package.json` - Added react-router-dom dependency
+  - `src/renderer/src/App.tsx` - Added BrowserRouter and /register route
+  - `src/renderer/src/pages/RegisterPage.tsx` - New registration form component
+  - `src/renderer/src/pages/index.ts` - Barrel export for pages
+- **Learnings for future iterations:**
+  - Pages directory: `src/renderer/src/pages/` - import as `import { RegisterPage } from '@renderer/pages'`
+  - Use `react-router-dom` for routing with `BrowserRouter`, `Routes`, `Route`
+  - Form validation pattern: `validateForm()` returns `FormErrors` object, track `touched` state per field
+  - Show validation errors only after field is touched (blur event) or form submission
+  - Loading state pattern: use `isLoading` state, disable form and show spinner during submission
+  - Success state pattern: replace form with success message component (email verification prompt)
+  - Link component from react-router-dom for internal navigation
+  - Consistent pastel styling: lavender backgrounds, coral accents, rounded-2xl for modals/cards
+  - Input styling: border-2, rounded-lg, py-3, focus:ring-2 focus:ring-coral-100
   - Manual browser verification needed (no dev-browser skill available)
 ---
