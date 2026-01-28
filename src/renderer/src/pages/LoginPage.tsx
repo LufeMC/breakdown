@@ -4,7 +4,8 @@
  */
 
 import { useState, useCallback, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { supabase } from '@renderer/lib/supabase'
 
 // ============================================================================
 // Types
@@ -53,6 +54,7 @@ function validateForm(data: FormData): FormErrors {
 // ============================================================================
 
 export function LoginPage(): React.JSX.Element {
+  const navigate = useNavigate()
   const [formData, setFormData] = useState<FormData>({
     email: '',
     password: '',
@@ -108,23 +110,42 @@ export function LoginPage(): React.JSX.Element {
       setSubmitError(null)
 
       try {
-        // Login implementation will be added in US-028
-        // For now, simulate a brief loading state
-        await new Promise((resolve) => setTimeout(resolve, 500))
+        // Store remember me preference for session persistence
+        if (formData.rememberMe) {
+          localStorage.setItem('breakdown-remember-me', 'true')
+        } else {
+          localStorage.removeItem('breakdown-remember-me')
+        }
 
-        // Placeholder for actual login logic
-        console.log('Login attempt:', {
-          email: formData.email,
-          rememberMe: formData.rememberMe
+        // Authenticate with Supabase
+        const { error } = await supabase.auth.signInWithPassword({
+          email: formData.email.trim(),
+          password: formData.password
         })
 
-        // This will be replaced with actual Supabase auth in US-028
-        setSubmitError('Login functionality will be implemented in the next story.')
+        if (error) {
+          throw error
+        }
+
+        // Success - redirect to Kanban board (home page)
+        navigate('/')
       } catch (error) {
         let errorMessage = 'Login failed. Please try again.'
 
         if (error instanceof Error) {
-          errorMessage = error.message
+          const message = error.message.toLowerCase()
+
+          if (message.includes('invalid login credentials') || message.includes('invalid')) {
+            errorMessage = 'Invalid email or password. Please try again.'
+          } else if (message.includes('email not confirmed')) {
+            errorMessage = 'Please verify your email address before logging in.'
+          } else if (message.includes('rate limit') || message.includes('too many requests')) {
+            errorMessage = 'Too many login attempts. Please wait a moment and try again.'
+          } else if (message.includes('network') || message.includes('fetch')) {
+            errorMessage = 'Network error. Please check your connection and try again.'
+          } else {
+            errorMessage = error.message
+          }
         }
 
         setSubmitError(errorMessage)
@@ -132,7 +153,7 @@ export function LoginPage(): React.JSX.Element {
         setIsLoading(false)
       }
     },
-    [formData]
+    [formData, navigate]
   )
 
   return (
