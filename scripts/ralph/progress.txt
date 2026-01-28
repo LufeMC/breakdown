@@ -20,6 +20,7 @@ Started: Tue Jan 27 18:58:08 PST 2026
 - LLM client in `src/renderer/src/lib/llm.ts` - import as `import { openai, getJSONCompletion, getTextCompletion, LLMError, isLLMConfigured } from '@renderer/lib/llm'`
 - Use `getJSONCompletion<T>({ systemPrompt, userPrompt, validate? })` for structured JSON responses with automatic retries
 - AI agents in `src/renderer/src/lib/agents/` - each agent has input/output types, system prompt, user prompt generator, and validation function
+- Breakdown orchestrator in `src/renderer/src/lib/breakdown/orchestrator.ts` - use `cascadeBreakdown()` for goal breakdown, handles clarification flow
 
 ---
 
@@ -231,4 +232,101 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Validation function `isValidActionPlanGeneratorOutput()` checks structure, time ranges, and forbidden verbs
   - System prompt emphasizes: atomic tasks, action verb start, 5-45 min time-boxing, specific not vague
   - `ActionPlanGeneratorError` class for agent-specific errors
+---
+
+## 2026-01-27 - US-016
+- What was implemented: Implemented Action Plan Generator Agent (Agent 1) LLM call function
+- Files changed:
+  - `src/renderer/src/lib/agents/actionPlanGenerator.ts` - Added generateActionPlan() and generateActionPlanWithAnswers() functions
+- **Learnings for future iterations:**
+  - `generateActionPlan(input)` calls the LLM with validation and returns `ActionPlanGeneratorResult`
+  - `generateActionPlanWithAnswers(input, questions, answers)` re-calls with clarification context appended
+  - Follows same pattern as Goal Breakdown Agent for consistency: check isLLMConfigured(), use getJSONCompletion with validate
+  - Uses `isValidActionPlanGeneratorOutput` to validate task time ranges (5-45 min) and forbidden verbs
+  - Returns `ActionPlanGeneratorResult` with `output: ActionPlanGeneratorOutput` and `usage` statistics
+  - `ActionPlanGeneratorError` wraps non-LLM errors, `LLMError` is re-thrown as-is
+---
+
+## 2026-01-27 - US-017
+- What was implemented: Created Action Plan Optimizer Agent (Agent 2) types and system prompt
+- Files changed:
+  - `src/renderer/src/lib/agents/actionPlanOptimizer.ts` - New agent file with input/output types, system prompt, validation
+- **Learnings for future iterations:**
+  - Action Plan Optimizer takes the output from Agent 1 and enhances it with energy levels
+  - `ActionPlanOptimizerInput` has a single field: `action_plan` (the generated plan from Agent 1)
+  - `ActionPlanOptimizerOutput` includes: is_valid, issues[], optimized_plan, total_minutes, warnings[]
+  - `OptimizedTask` extends task with `energy_required: EnergyLevel` ('low' | 'medium' | 'high')
+  - `ValidationIssue` has types: 'time_estimate', 'task_ordering', 'vague_task', 'missing_dependency', 'other'
+  - `PlanWarning` has types: 'long_plan', 'high_energy', 'front_loaded', 'back_loaded', 'other'
+  - `MAX_PLAN_MINUTES = 240` (4 hours) - plans exceeding this get warnings
+  - Helper functions: `exceedsMaxTime()`, `calculateTotalMinutes()`, `determineEnergyLevel()`
+  - `ENERGY_THRESHOLDS` maps task verbs to energy levels (e.g., 'review' → low, 'implement' → high)
+  - System prompt emphasizes keeping plan structure identical, only adding energy_required to tasks
+---
+
+## 2026-01-27 - US-018
+- What was implemented: Implemented Action Plan Optimizer Agent (Agent 2) LLM call function
+- Files changed:
+  - `src/renderer/src/lib/agents/actionPlanOptimizer.ts` - Added optimizeActionPlan() function
+- **Learnings for future iterations:**
+  - `optimizeActionPlan(input)` calls the LLM with validation and returns `ActionPlanOptimizerResult`
+  - Follows same pattern as Agent 0 and Agent 1: check isLLMConfigured(), use getJSONCompletion with validate
+  - Uses `isValidActionPlanOptimizerOutput` to validate energy levels on all tasks
+  - Returns `ActionPlanOptimizerResult` with `output: ActionPlanOptimizerOutput` and `usage` statistics
+  - `ActionPlanOptimizerError` wraps non-LLM errors, `LLMError` is re-thrown as-is
+  - Agent 2 doesn't have "with answers" variant since it doesn't support clarifying questions (optimizer only)
+---
+
+## 2026-01-27 - US-019
+- What was implemented: Created Daily Recommendation Agent (Agent 3) types and system prompt
+- Files changed:
+  - `src/renderer/src/lib/agents/dailyRecommendation.ts` - New agent file with input/output types, system prompt, validation
+- **Learnings for future iterations:**
+  - Daily Recommendation Agent recommends which Action Plans to work on today based on user's energy
+  - `DailyRecommendationInput` includes: energy_level, active_action_plans[], yesterday_completed[], stuck_items[]
+  - `ActiveActionPlanSummary` has: id, daily_goal_title, parent_chain, kanban_status, deadline, progress_percent, substate, remaining_minutes, days_since_activity, average_energy
+  - `DailyRecommendationOutput` has: recommendations[] (3-5 items) and summary string
+  - `Recommendation` has: action_plan_id, reason, priority (1=highest), energy_match ('good'|'okay'|'stretch')
+  - `EnergyMatch` type: 'good' (matches), 'okay' (slight mismatch), 'stretch' (pushing hard)
+  - Helper functions: `determineEnergyMatch()`, `isDeadlineWithinDays()`, `isDeadlineOverdue()`
+  - Validation includes: checking recommendation count (3-5), unique priorities, valid energy_match values
+  - `validateRecommendedIds()` verifies all recommended IDs exist in the input active plans
+  - System prompt prioritizes: deadline proximity, energy match, momentum, strategic value, unsticking
+  - `DailyRecommendationError` class for agent-specific errors
+---
+
+## 2026-01-27 - US-020
+- What was implemented: Implemented Daily Recommendation Agent (Agent 3) LLM call function
+- Files changed:
+  - `src/renderer/src/lib/agents/dailyRecommendation.ts` - Added generateDailyRecommendations() function
+- **Learnings for future iterations:**
+  - `generateDailyRecommendations(input)` calls the LLM with validation and returns `DailyRecommendationResult`
+  - Follows same pattern as Agent 0, 1, and 2: check isLLMConfigured(), use getJSONCompletion with validate
+  - Additional validation step: `validateRecommendedIds()` ensures all recommended IDs exist in input
+  - Throws `DailyRecommendationError` if no active action plans are provided (edge case handling)
+  - Returns `DailyRecommendationResult` with `output: DailyRecommendationOutput` and `usage` statistics
+  - Agent 3 doesn't have "with answers" variant since recommendations don't require clarification
+  - All 4 AI agents are now complete: Goal Breakdown (0), Action Plan Generator (1), Action Plan Optimizer (2), Daily Recommendation (3)
+---
+
+## 2026-01-27 - US-021
+- What was implemented: Created Goal Breakdown Orchestrator with cascade logic
+- Files changed:
+  - `src/renderer/src/lib/breakdown/orchestrator.ts` - New orchestrator file with cascade breakdown functions
+- **Learnings for future iterations:**
+  - Orchestrator location: `src/renderer/src/lib/breakdown/orchestrator.ts` - import as `import { cascadeBreakdown, ... } from '@renderer/lib/breakdown/orchestrator'`
+  - `cascadeBreakdown(goalWithContext, options)` is the main entry point for breaking down any goal
+  - `GoalWithContext` includes the goal and its `parent_chain` (ParentGoalInfo[])
+  - Non-daily goals use `breakdownGoalToSubGoals()` which calls Agent 0
+  - Daily goals use `breakdownDailyGoalToActionPlan()` which calls Agent 1 + Agent 2
+  - `CascadeBreakdownOptions` includes: `onStatusChange` callback, `onClarifyingQuestions` handler, `additionalContext`
+  - `BreakdownStatusCallback` reports status changes: (goalId, status, message) => void
+  - `ClarifyingQuestionsHandler` handles clarification: (goalId, questions) => Promise<string[]>
+  - If no clarification handler provided, returns `clarification_state` for UI to handle later
+  - `continueBreakdownWithAnswers(state, answers, options)` continues after user provides answers
+  - `fullCascadeBreakdown()` does recursive breakdown with save callbacks for database operations
+  - `subGoalToInsert()` helper converts SubGoalSuggestion to GoalInsert for database
+  - `buildParentChain()` helper builds ParentGoalInfo[] from Goal[]
+  - `CascadeBreakdownError` includes goalId and stage ('breakdown' | 'action_plan' | 'optimization')
+  - Database operations (saving goals/action plans) are handled by US-022, not this orchestrator
 ---
