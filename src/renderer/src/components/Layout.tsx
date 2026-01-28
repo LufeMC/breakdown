@@ -5,11 +5,14 @@
  * Uses the cute pastel design system with rounded corners and soft shadows.
  */
 
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { useAuth } from '@renderer/contexts'
+import { useAuth, useBreakdownContext } from '@renderer/contexts'
+import { useGoalsStore } from '@renderer/stores'
 import { GoalCreationModal } from './GoalCreationModal'
+import { BreakdownToast } from './Toast'
 import type { GoalFormData } from './GoalCreationModal'
+import type { GoalInsert } from '@renderer/types/database'
 
 // ============================================================================
 // Types
@@ -291,12 +294,55 @@ const NAV_ITEMS: NavItem[] = [
 export function Layout({ children }: LayoutProps): React.JSX.Element {
   const { user, signOut } = useAuth()
   const location = useLocation()
+  const { startBreakdown, state: breakdownState, reset: resetBreakdown } = useBreakdownContext()
+  const { createGoal, addGoals } = useGoalsStore()
+
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [isGoalModalOpen, setIsGoalModalOpen] = useState(false)
   const [isCreatingGoal, setIsCreatingGoal] = useState(false)
 
+  // Toast state for breakdown progress
+  const [toastVisible, setToastVisible] = useState(false)
+  const [toastMessage, setToastMessage] = useState('')
+
   // TODO: Get energy level from daily_states store when implemented
   const energyLevel: 'low' | 'medium' | 'high' | null = null
+
+  // Determine toast states from breakdown status
+  const isBreakdownLoading = ['breaking_down', 'processing_answers', 'saving'].includes(breakdownState.status)
+  const isBreakdownSuccess = breakdownState.status === 'completed'
+  const isBreakdownError = breakdownState.status === 'failed'
+
+  // Show toast when breakdown starts or status changes
+  useEffect(() => {
+    if (breakdownState.status === 'breaking_down') {
+      setToastMessage('Breaking down your goal...')
+      setToastVisible(true)
+    } else if (breakdownState.status === 'processing_answers') {
+      setToastMessage('Processing your answers...')
+      setToastVisible(true)
+    } else if (breakdownState.status === 'saving') {
+      setToastMessage('Saving your breakdown...')
+      setToastVisible(true)
+    } else if (breakdownState.status === 'completed') {
+      setToastMessage(breakdownState.message || 'Goal breakdown complete!')
+      setToastVisible(true)
+    } else if (breakdownState.status === 'failed') {
+      setToastMessage(breakdownState.error || 'Breakdown failed')
+      setToastVisible(true)
+    } else if (breakdownState.status === 'awaiting_clarification') {
+      // Hide the toast when modal appears for clarification
+      setToastVisible(false)
+    }
+  }, [breakdownState.status, breakdownState.message, breakdownState.error])
+
+  const handleDismissToast = useCallback(() => {
+    setToastVisible(false)
+    // Reset breakdown state after toast is dismissed on success/error
+    if (breakdownState.status === 'completed' || breakdownState.status === 'failed') {
+      resetBreakdown()
+    }
+  }, [breakdownState.status, resetBreakdown])
 
   const handleLogout = async () => {
     await signOut()
@@ -319,13 +365,49 @@ export function Layout({ children }: LayoutProps): React.JSX.Element {
   }
 
   const handleSaveGoal = async (goalData: GoalFormData) => {
+    if (!user) return
+
     setIsCreatingGoal(true)
     try {
-      // TODO: Call goals store createGoal action in US-033
-      console.log('Saving goal:', goalData)
-      // For now, just close the modal after a brief delay to show loading state
-      await new Promise((resolve) => setTimeout(resolve, 500))
+      // Create the goal insert data
+      const goalInsert: GoalInsert = {
+        user_id: user.id,
+        parent_goal_id: null, // User-created goals have no parent
+        title: goalData.title,
+        horizon: goalData.horizon,
+        deadline: goalData.deadline,
+        confidence_level: goalData.confidence,
+        context: goalData.context,
+        status: 'active',
+        breakdown_status: 'pending', // Will be set to 'breaking_down' by the breakdown flow
+        is_ai_generated: false
+      }
+
+      // Create the goal in the database
+      const createdGoal = await createGoal(goalInsert)
+
+      // Close the modal immediately - user sees the toast
       setIsGoalModalOpen(false)
+
+      // Start the breakdown cascade asynchronously
+      // This will trigger the breakdown flow which handles:
+      // - Setting status to 'breaking_down'
+      // - Calling the AI agents
+      // - Showing clarifying questions modal if needed
+      // - Saving sub-goals or action plans
+      startBreakdown(createdGoal, {
+        userId: user.id,
+        onComplete: (result) => {
+          if (result.success && result.savedGoals) {
+            // Add the created sub-goals to the store
+            addGoals(result.savedGoals)
+          }
+        }
+      })
+    } catch (error) {
+      // Show error toast
+      setToastMessage(error instanceof Error ? error.message : 'Failed to create goal')
+      setToastVisible(true)
     } finally {
       setIsCreatingGoal(false)
     }
@@ -477,6 +559,16 @@ export function Layout({ children }: LayoutProps): React.JSX.Element {
         onClose={handleCloseGoalModal}
         onSave={handleSaveGoal}
         isLoading={isCreatingGoal}
+      />
+
+      {/* Breakdown Status Toast */}
+      <BreakdownToast
+        isVisible={toastVisible}
+        message={toastMessage}
+        isLoading={isBreakdownLoading}
+        isSuccess={isBreakdownSuccess}
+        isError={isBreakdownError}
+        onDismiss={handleDismissToast}
       />
     </div>
   )

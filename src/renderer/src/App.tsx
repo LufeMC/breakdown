@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { RegisterPage, LoginPage } from '@renderer/pages'
-import { AuthProvider } from '@renderer/contexts'
+import { AuthProvider, BreakdownProvider } from '@renderer/contexts'
 import { Layout, ProtectedRoute } from '@renderer/components'
 
 /**
@@ -80,21 +80,23 @@ function App(): React.JSX.Element {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Routes>
-          {/* Public routes */}
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/login" element={<LoginPage />} />
+        <BreakdownProvider>
+          <Routes>
+            {/* Public routes */}
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/login" element={<LoginPage />} />
 
-          {/* Protected routes with layout */}
-          <Route
-            path="/*"
-            element={
-              <ProtectedRoute>
-                <ProtectedApp />
-              </ProtectedRoute>
-            }
-          />
-        </Routes>
+            {/* Protected routes with layout */}
+            <Route
+              path="/*"
+              element={
+                <ProtectedRoute>
+                  <ProtectedApp />
+                </ProtectedRoute>
+              }
+            />
+          </Routes>
+        </BreakdownProvider>
       </AuthProvider>
     </BrowserRouter>
   )

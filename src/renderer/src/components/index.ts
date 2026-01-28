@@ -13,3 +13,6 @@ export type { LayoutProps } from './Layout'
 
 export { GoalCreationModal } from './GoalCreationModal'
 export type { GoalCreationModalProps, GoalFormData } from './GoalCreationModal'
+
+export { Toast, BreakdownToast } from './Toast'
+export type { ToastProps, ToastType, BreakdownToastProps } from './Toast'
