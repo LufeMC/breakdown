@@ -2,6 +2,9 @@
 Started: Tue Jan 27 18:58:08 PST 2026
 
 ## Codebase Patterns
+- SQL migrations stored in `supabase/migrations/` with numbered prefixes (001_, 002_, etc.)
+- Use `IF NOT EXISTS` for CREATE TABLE/INDEX and `OR REPLACE` for functions to make migrations idempotent
+- RLS policies follow pattern: `auth.uid() = user_id` for user-owned tables
 - Use `electron-vite` for bundling Electron + React + TypeScript projects
 - Project structure: `src/main` for Electron main process, `src/preload` for preload scripts, `src/renderer` for React app
 - Run `npm run typecheck` to verify TypeScript types (combines node and web checks)
@@ -9,6 +12,14 @@ Started: Tue Jan 27 18:58:08 PST 2026
 - Design system colors: lavender, mint, peach, sky, coral (with 50-400 shades)
 - Font families: `font-heading` (Nunito) for headers, `font-body` (Inter) for text
 - Soft shadow utilities: `shadow-soft`, `shadow-soft-md`, `shadow-soft-lg`, `shadow-soft-xl`
+- Vite env vars must be prefixed with `VITE_` and types are declared in `src/renderer/src/env.d.ts`
+- Supabase client is in `src/renderer/src/lib/supabase.ts` - import as `import { supabase } from '@renderer/lib/supabase'`
+- RLS for child tables without user_id: use EXISTS subquery joining to parent table (e.g., `EXISTS (SELECT 1 FROM goals WHERE goals.id = action_plans.goal_id AND goals.user_id = auth.uid())`)
+- SQL helper functions available: `get_action_plan_progress(UUID)` returns 0-100 percentage, `get_action_plan_substate(UUID)` returns 'not_started'|'just_started'|'midway'|'almost_done'|'completed'
+- Database types in `src/renderer/src/types/database.ts` - import as `import { Goal, ActionPlan, Task, ... } from '@renderer/types/database'`
+- LLM client in `src/renderer/src/lib/llm.ts` - import as `import { openai, getJSONCompletion, getTextCompletion, LLMError, isLLMConfigured } from '@renderer/lib/llm'`
+- Use `getJSONCompletion<T>({ systemPrompt, userPrompt, validate? })` for structured JSON responses with automatic retries
+- AI agents in `src/renderer/src/lib/agents/` - each agent has input/output types, system prompt, user prompt generator, and validation function
 
 ---
 
@@ -37,4 +48,187 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Custom properties defined in @theme become Tailwind utilities automatically (e.g., `bg-lavender`, `text-coral-300`)
   - Google Fonts loaded via HTML link tags for Nunito (headings) and Inter (body)
   - Border radius defaults: 8px (sm), 12px (default/md), 16px (lg), 20px (xl), 24px (2xl)
+---
+
+## 2026-01-27 19:XX - US-003
+- What was implemented: Configured Supabase client with environment variables
+- Files changed:
+  - `package.json` - Added @supabase/supabase-js dependency
+  - `src/renderer/src/lib/supabase.ts` - Created Supabase client with env vars
+  - `src/renderer/src/env.d.ts` - Added Vite environment type declarations
+  - `.env.example` - Added VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY placeholders
+- **Learnings for future iterations:**
+  - Vite env vars must be prefixed with `VITE_` to be exposed to client code
+  - Need `env.d.ts` file with `/// <reference types="vite/client" />` for TypeScript to recognize `import.meta.env`
+  - Supabase client is created with `createClient(url, anonKey)` from `@supabase/supabase-js`
+  - The supabase client is exported as a typed `SupabaseClient` for use throughout the app
+---
+
+## 2026-01-27 19:XX - US-004
+- What was implemented: Created SQL migration for goals table with hierarchy support
+- Files changed:
+  - `supabase/migrations/001_create_goals_table.sql` - New migration file with goals table schema
+- **Learnings for future iterations:**
+  - SQL migrations are stored in `supabase/migrations/` directory with numbered prefixes
+  - Goals table uses UUID primary key with `gen_random_uuid()` default
+  - Self-referential foreign key `parent_goal_id` enables goal hierarchy (Quarterly > Monthly > Weekly > Daily)
+  - Check constraints enforce valid values for `horizon`, `status`, and `breakdown_status` enums
+  - RLS policies restrict access to `auth.uid() = user_id` for all operations (SELECT, INSERT, UPDATE, DELETE)
+  - Created reusable `update_updated_at_column()` trigger function for auto-updating `updated_at`
+  - Indexes on `parent_goal_id` and `(user_id, horizon)` for efficient querying
+---
+
+## 2026-01-27 - US-005
+- What was implemented: Created SQL migration for action_plans table
+- Files changed:
+  - `supabase/migrations/002_create_action_plans_table.sql` - New migration file with action_plans table schema
+- **Learnings for future iterations:**
+  - Action plans have a unique FK to goals (one action plan per daily goal)
+  - RLS for tables without direct user_id requires joining through parent table (goals)
+  - Used EXISTS subquery pattern for RLS policies: `EXISTS (SELECT 1 FROM goals WHERE goals.id = action_plans.goal_id AND goals.user_id = auth.uid())`
+  - Reused the `update_updated_at_column()` trigger function from goals migration
+  - Text arrays (TEXT[]) work well for done_when, constraints, and risks lists
+  - JSONB column (ai_context) stores flexible AI-related metadata
+---
+
+## 2026-01-27 - US-006
+- What was implemented: Created SQL migration for phases table
+- Files changed:
+  - `supabase/migrations/003_create_phases_table.sql` - New migration file with phases table schema
+- **Learnings for future iterations:**
+  - Phases belong to action_plans via `action_plan_id` FK with CASCADE delete
+  - RLS for nested tables (phases -> action_plans -> goals) requires JOIN through both parent tables
+  - Used `JOIN` syntax instead of nested EXISTS for cleaner multi-table RLS policies
+  - Added composite index on `(action_plan_id, sort_order)` for efficient ordered queries
+  - No `updated_at` column needed for phases since they're typically managed as a set with action_plans
+---
+
+## 2026-01-27 - US-007
+- What was implemented: Created SQL migration for tasks table
+- Files changed:
+  - `supabase/migrations/004_create_tasks_table.sql` - New migration file with tasks table schema
+- **Learnings for future iterations:**
+  - Tasks belong to phases via `phase_id` FK with CASCADE delete
+  - RLS for deeply nested tables (tasks -> phases -> action_plans -> goals) requires joining through all parent tables
+  - `estimated_minutes` has a range constraint (5-45) to enforce time-boxed tasks
+  - `energy_required` enum ('low', 'medium', 'high') helps match tasks to user's daily energy level
+  - `completed_at` is nullable timestamp set when task status changes to 'completed'
+  - No `updated_at` column needed since tasks have simple pending/completed lifecycle
+---
+
+## 2026-01-27 - US-008
+- What was implemented: Created SQL migration for daily_states and reflections tables
+- Files changed:
+  - `supabase/migrations/005_create_daily_states_reflections_tables.sql` - New migration file with both tables
+- **Learnings for future iterations:**
+  - `daily_states` tracks user's energy level per day with unique constraint on `(user_id, date)`
+  - `reflections` stores weekly reflections with unique constraint on `(user_id, week_start)`
+  - Both tables have direct `user_id` column so RLS uses simple `auth.uid() = user_id` pattern
+  - `reflections.ai_insights` uses JSONB for flexible AI-generated content
+  - `reflections` has `updated_at` trigger since users may edit their weekly reflections
+  - `daily_states` doesn't need `updated_at` since it's typically set once per day
+---
+
+## 2026-01-27 - US-009
+- What was implemented: Created SQL migration for daily_recommendations table
+- Files changed:
+  - `supabase/migrations/006_create_daily_recommendations_table.sql` - New migration file with daily_recommendations table schema
+- **Learnings for future iterations:**
+  - `daily_recommendations` stores AI-generated recommendations for which Action Plans to work on each day
+  - Has direct `user_id` column so RLS uses simple `auth.uid() = user_id` pattern
+  - FK to `action_plans(id)` with CASCADE delete - recommendations disappear when action plan is deleted
+  - `priority` is INTEGER for sorting/ordering recommendations (lower = higher priority)
+  - `status` enum: 'pending' (default), 'accepted', 'dismissed', 'hidden'
+  - Added indexes on `user_id`, `(user_id, date)`, and `action_plan_id` for efficient querying
+  - No `updated_at` needed since recommendations are typically replaced rather than updated
+---
+
+## 2026-01-27 - US-010
+- What was implemented: Created SQL functions for calculating action plan progress
+- Files changed:
+  - `supabase/migrations/007_create_progress_functions.sql` - New migration file with two helper functions
+- **Learnings for future iterations:**
+  - `get_action_plan_progress(plan_uuid)` calculates percentage of completed tasks (0-100)
+  - `get_action_plan_substate(plan_uuid)` returns text labels: 'not_started' (0%), 'just_started' (1-33%), 'midway' (34-66%), 'almost_done' (67-99%), 'completed' (100%)
+  - Used `CREATE OR REPLACE FUNCTION` to make migrations idempotent
+  - Functions are marked `STABLE` since they don't modify database state
+  - Used `COUNT(*) FILTER (WHERE ...)` for efficient counting of completed tasks
+  - Progress calculation joins through phases to tasks table
+  - COMMENTS added to functions for documentation
+---
+
+## 2026-01-27 - US-011
+- What was implemented: Created TypeScript types for all database tables
+- Files changed:
+  - `src/renderer/src/types/database.ts` - New types file with interfaces for all tables
+- **Learnings for future iterations:**
+  - Types file location: `src/renderer/src/types/database.ts` - import as `import { Goal, ActionPlan, ... } from '@renderer/types/database'`
+  - All enum types exported as union types (e.g., `GoalHorizon = 'daily' | 'weekly' | 'monthly' | 'quarterly'`)
+  - Main interfaces: Goal, ActionPlan, Phase, Task, DailyState, DailyRecommendation, Reflection
+  - Insert types use Omit to exclude auto-generated fields (id, created_at, updated_at) with optional overrides
+  - Update types use Partial and Omit to allow partial updates excluding immutable fields
+  - Extended types with relations: ActionPlanWithDetails, PhaseWithTasks, GoalWithHierarchy, DailyRecommendationWithPlan
+  - Timestamps are strings (ISO format from Supabase), JSONB columns use `Record<string, unknown> | null`
+---
+
+## 2026-01-27 - US-012
+- What was implemented: Configured OpenAI LLM client with helper functions for AI features
+- Files changed:
+  - `package.json` - Added openai SDK dependency
+  - `src/renderer/src/lib/llm.ts` - Created LLM client with JSON completion helper and retry logic
+  - `src/renderer/src/env.d.ts` - Added VITE_OPENAI_API_KEY environment variable type
+  - `.env.example` - Added VITE_OPENAI_API_KEY placeholder
+- **Learnings for future iterations:**
+  - LLM client location: `src/renderer/src/lib/llm.ts` - import as `import { openai, getJSONCompletion, LLMError } from '@renderer/lib/llm'`
+  - OpenAI requires `dangerouslyAllowBrowser: true` for client-side usage in Electron
+  - Use `getJSONCompletion<T>()` for structured JSON output with automatic retries and validation
+  - Use `getTextCompletion()` for free-form text responses
+  - `LLMError` class provides custom error handling with `retryable` property
+  - Retry logic uses exponential backoff (1s, 2s, 4s) with max 3 attempts
+  - Retryable errors: rate limits (429), server errors (5xx), network errors
+  - `isLLMConfigured()` helper checks if API key is set
+  - Default model is `gpt-4o-mini` with temperature 0.7
+---
+
+## 2026-01-27 - US-013
+- What was implemented: Created Goal Breakdown Agent (Agent 0) types and system prompt
+- Files changed:
+  - `src/renderer/src/lib/agents/goalBreakdown.ts` - New agent file with types, prompt, and validation
+- **Learnings for future iterations:**
+  - Agent files go in `src/renderer/src/lib/agents/` directory
+  - Import agent types as `import { GoalBreakdownInput, GoalBreakdownOutput, ... } from '@renderer/lib/agents/goalBreakdown'`
+  - `GoalBreakdownInput` includes: goal_title, horizon, deadline, confidence, context, parent_chain (array of parent goals)
+  - `GoalBreakdownOutput` has needs_clarification boolean to pause for user questions
+  - Helper functions: `getChildHorizon()` returns the next lower horizon, `canBreakdown()` checks if not daily
+  - Validation function `isValidGoalBreakdownOutput()` can be used with `getJSONCompletion`'s validate option
+  - System prompt enforces: 2-5 sub-goals, specific not generic, collectively exhaustive, mutually exclusive
+---
+
+## 2026-01-27 - US-014
+- What was implemented: Implemented Goal Breakdown Agent (Agent 0) LLM call function
+- Files changed:
+  - `src/renderer/src/lib/agents/goalBreakdown.ts` - Added breakdownGoal() and breakdownGoalWithAnswers() functions
+- **Learnings for future iterations:**
+  - `breakdownGoal(input)` calls the LLM with validation and returns `GoalBreakdownResult`
+  - `breakdownGoalWithAnswers(input, questions, answers)` re-calls with clarification context
+  - `GoalBreakdownResult` includes `output: GoalBreakdownOutput` and `usage` statistics
+  - `GoalBreakdownError` class for agent-specific errors (distinct from `LLMError`)
+  - Agent validates that goal is not daily before breakdown (daily goals use Action Plan Generator instead)
+  - Agent checks `isLLMConfigured()` before making LLM calls
+---
+
+## 2026-01-27 - US-015
+- What was implemented: Created Action Plan Generator Agent (Agent 1) types and system prompt
+- Files changed:
+  - `src/renderer/src/lib/agents/actionPlanGenerator.ts` - New agent file with input/output types, prompt, and validation
+- **Learnings for future iterations:**
+  - Action Plan Generator is for daily goals (unlike Goal Breakdown which is for quarterly/monthly/weekly)
+  - `ActionPlanGeneratorInput` includes: daily_goal_title, deadline, context, parent_chain
+  - `ActionPlanGeneratorOutput` has needs_clarification boolean and action_plan with objective, done_when, phases with tasks
+  - `GeneratedTask` has title and estimated_minutes (5-45 range)
+  - `FORBIDDEN_TASK_STARTERS` array contains vague verbs like 'think about', 'work on', 'finish', 'continue'
+  - Helper functions: `startsWithForbiddenVerb()` and `isValidEstimatedMinutes()` for validation
+  - Validation function `isValidActionPlanGeneratorOutput()` checks structure, time ranges, and forbidden verbs
+  - System prompt emphasizes: atomic tasks, action verb start, 5-45 min time-boxing, specific not vague
+  - `ActionPlanGeneratorError` class for agent-specific errors
 ---
