@@ -894,3 +894,22 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Delete confirmation shows warning with `AlertTriangleIcon` in peach colors when there are descendants
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-27 - US-054
+- What was implemented: Goal breakdown regeneration with modal and feedback support
+- Files changed:
+  - `src/renderer/src/components/RegenerateBreakdownModal.tsx` - New modal component with feedback textarea and descendant count
+  - `src/renderer/src/components/GoalCard.tsx` - Added onRegenerate prop and regenerate button (hover reveal)
+  - `src/renderer/src/components/GoalTreeView.tsx` - Added onRegenerate prop and regenerate button (hover reveal)
+  - `src/renderer/src/components/index.ts` - Added barrel export for RegenerateBreakdownModal
+  - `src/renderer/src/pages/GoalsPage.tsx` - Integrated regenerate modal and handler
+- **Learnings for future iterations:**
+  - `RegenerateBreakdownModal` follows same pattern as `RegenerateActionPlanModal`: feedback textarea, confirmation warning, loading state
+  - `countDescendants()` helper recursively counts all sub-goals and action plans that will be replaced
+  - Regenerate button only shows on non-daily goals that have children (breakdown exists)
+  - Use `deleteChildGoals(parentGoalId)` from `@renderer/lib/breakdown/database` to delete children only
+  - Feedback is appended to context with "## Regeneration Feedback" header for AI agents
+  - The regeneration flow: delete children → refetch goals → start breakdown with feedback context
+  - Hover reveal pattern for action buttons: `opacity-0 group-hover:opacity-100 transition-all`
+  - Manual browser verification needed (no dev-browser skill available)
+---
