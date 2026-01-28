@@ -5,14 +5,15 @@
  * - Breadcrumb showing goal hierarchy (Quarterly > Monthly > Weekly > Daily)
  * - Objective and Done When criteria list
  * - Phases as expandable accordion sections with tasks
- * - Regenerate button placeholder
+ * - Regenerate button with modal for feedback
  * - Back to Kanban link
  */
 
 import { useEffect, useState, useMemo } from 'react'
-import { useParams, Link, useNavigate } from 'react-router-dom'
+import { useParams, Link } from 'react-router-dom'
 import { useAuth } from '@renderer/contexts'
 import { useGoalsStore, useActionPlansStore } from '@renderer/stores'
+import { RegenerateActionPlanModal } from '@renderer/components'
 import type { ActionPlanWithProgress } from '@renderer/stores/useActionPlansStore'
 import type { Goal, Task, PhaseWithTasks, EnergyLevel } from '@renderer/types/database'
 
@@ -409,7 +410,6 @@ function NotFoundState(): React.JSX.Element {
 
 export function ActionPlanDetailPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
   const { user } = useAuth()
 
   const {
@@ -418,7 +418,9 @@ export function ActionPlanDetailPage(): React.JSX.Element {
     error,
     fetchActionPlans,
     completeTask,
-    isCompletingTask
+    isCompletingTask,
+    regenerateActionPlan,
+    isRegenerating
   } = useActionPlansStore()
 
   const { isLoading: isLoadingGoals, fetchGoals, getAncestors } = useGoalsStore()
@@ -426,6 +428,9 @@ export function ActionPlanDetailPage(): React.JSX.Element {
   // Track which phases are expanded (default all expanded)
   const [expandedPhases, setExpandedPhases] = useState<ExpandedPhases>({})
   const [initialExpansionSet, setInitialExpansionSet] = useState(false)
+
+  // Regeneration modal state
+  const [showRegenerateModal, setShowRegenerateModal] = useState(false)
 
   // Fetch data on mount
   useEffect(() => {
@@ -490,12 +495,24 @@ export function ActionPlanDetailPage(): React.JSX.Element {
     }
   }
 
-  // Handle regenerate (placeholder for now)
-  const handleRegenerate = (): void => {
-    // This will be implemented in US-051
-    // For now, just log
-    console.log('Regenerate action plan:', id)
-    navigate(`/action-plan/${id}/regenerate`)
+  // Handle regenerate button click - opens the modal
+  const handleRegenerateClick = (): void => {
+    setShowRegenerateModal(true)
+  }
+
+  // Handle actual regeneration after user confirms in modal
+  const handleRegenerateConfirm = async (feedback: string | null): Promise<void> => {
+    if (!id || !user?.id) return
+
+    try {
+      await regenerateActionPlan(id, feedback, user.id)
+      setShowRegenerateModal(false)
+      // Reset phase expansion state since the plan has new phases
+      setInitialExpansionSet(false)
+    } catch (err) {
+      console.error('Failed to regenerate action plan:', err)
+      // Error is set in the store, modal stays open for retry
+    }
   }
 
   // Loading state
@@ -555,8 +572,9 @@ export function ActionPlanDetailPage(): React.JSX.Element {
         </Link>
 
         <button
-          onClick={handleRegenerate}
-          className="flex items-center gap-2 font-body text-sm px-4 py-2 bg-lavender-100 text-lavender-400 rounded-lg hover:bg-lavender-200 transition-colors"
+          onClick={handleRegenerateClick}
+          disabled={isRegenerating === id}
+          className="flex items-center gap-2 font-body text-sm px-4 py-2 bg-lavender-100 text-lavender-400 rounded-lg hover:bg-lavender-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
@@ -648,6 +666,15 @@ export function ActionPlanDetailPage(): React.JSX.Element {
           </div>
         )}
       </div>
+
+      {/* Regenerate Modal */}
+      <RegenerateActionPlanModal
+        isOpen={showRegenerateModal}
+        onClose={() => setShowRegenerateModal(false)}
+        onConfirm={handleRegenerateConfirm}
+        isLoading={isRegenerating === id}
+        goalTitle={actionPlan.goal.title}
+      />
     </div>
   )
 }

@@ -5,6 +5,7 @@
  * - Fetching action plans from Supabase with phases and tasks joined
  * - Updating action plan kanban status (for Kanban moves)
  * - Completing tasks (with automatic swimlane updates)
+ * - Regenerating action plans with new AI-generated content
  * - Loading and error states
  */
 
@@ -21,6 +22,16 @@ import type {
   ActionPlanWithDetails,
   Goal
 } from '@renderer/types/database'
+import {
+  generateActionPlan,
+  type ActionPlanGeneratorInput
+} from '@renderer/lib/agents/actionPlanGenerator'
+import { optimizeActionPlan } from '@renderer/lib/agents/actionPlanOptimizer'
+import {
+  deleteActionPlan as dbDeleteActionPlan,
+  saveActionPlan as dbSaveActionPlan
+} from '@renderer/lib/breakdown/database'
+import type { ActionPlanResult } from '@renderer/lib/breakdown/orchestrator'
 
 // ============================================================================
 // Types
@@ -58,6 +69,7 @@ export interface ActionPlansState {
   isLoading: boolean
   isUpdatingStatus: string | null // ID of action plan being moved
   isCompletingTask: string | null // ID of task being completed
+  isRegenerating: string | null // ID of action plan being regenerated
 
   // Error state
   error: string | null
@@ -71,6 +83,11 @@ export interface ActionPlansState {
    */
   updateActionPlanStatus: (id: string, status: KanbanStatus) => Promise<{ completedGoalIds: string[] }>
   completeTask: (taskId: string, completed: boolean) => Promise<void>
+  /**
+   * Regenerate an action plan with optional user feedback
+   * Deletes existing phases/tasks and creates new ones via AI
+   */
+  regenerateActionPlan: (id: string, feedback: string | null, userId: string) => Promise<void>
   setActionPlans: (actionPlans: ActionPlanWithProgress[]) => void
   addActionPlan: (actionPlan: ActionPlanWithProgress) => void
   removeActionPlan: (id: string) => void
@@ -233,6 +250,7 @@ export const useActionPlansStore = create<ActionPlansState>((set, get) => ({
   isLoading: false,
   isUpdatingStatus: null,
   isCompletingTask: null,
+  isRegenerating: null,
   error: null,
 
   // ============================================================================
@@ -469,6 +487,102 @@ export const useActionPlansStore = create<ActionPlansState>((set, get) => ({
   },
 
   // ============================================================================
+  // Regenerate Action Plan
+  // ============================================================================
+
+  /**
+   * Regenerate an action plan with optional user feedback.
+   * This will:
+   * 1. Delete all existing phases and tasks
+   * 2. Re-call Agent 1 (Action Plan Generator) with feedback in context
+   * 3. Call Agent 2 (Action Plan Optimizer)
+   * 4. Save the new phases and tasks
+   * 5. Refresh the store with the new plan
+   */
+  regenerateActionPlan: async (id: string, feedback: string | null, userId: string) => {
+    const currentPlan = get().actionPlansById[id]
+    if (!currentPlan) {
+      throw new Error('Action plan not found')
+    }
+
+    set({ isRegenerating: id, error: null })
+
+    try {
+      // Get the goal and ancestors for context
+      const { useGoalsStore } = await import('./useGoalsStore')
+      const goalsStore = useGoalsStore.getState()
+      const goal = goalsStore.getGoalById(currentPlan.goal_id)
+
+      if (!goal) {
+        throw new Error('Associated goal not found')
+      }
+
+      // Build parent chain from ancestors
+      const ancestors = goalsStore.getAncestors(goal.id)
+      const parentChain = ancestors.map((ancestor) => ({
+        title: ancestor.title,
+        horizon: ancestor.horizon,
+        deadline: ancestor.deadline
+      }))
+
+      // Build the input for Agent 1 with feedback appended to context
+      let context = goal.context || ''
+      if (feedback) {
+        context = context
+          ? `${context}\n\n## Regeneration Feedback\nThe user wants a different plan: ${feedback}`
+          : `## Regeneration Feedback\nThe user wants a different plan: ${feedback}`
+      }
+
+      const input: ActionPlanGeneratorInput = {
+        daily_goal_title: goal.title,
+        deadline: goal.deadline,
+        context: context || null,
+        parent_chain: parentChain
+      }
+
+      // Step 1: Generate new action plan via Agent 1
+      const generatorResult = await generateActionPlan(input)
+
+      // Check if clarification is needed (should be rare on regeneration)
+      if (generatorResult.output.needs_clarification) {
+        throw new Error(
+          'Additional clarification is needed for this goal. Please provide more context.'
+        )
+      }
+
+      // Step 2: Optimize the plan via Agent 2
+      const optimizerResult = await optimizeActionPlan({
+        action_plan: generatorResult.output.action_plan
+      })
+
+      // Build the ActionPlanResult for saving
+      const actionPlanResult: ActionPlanResult = {
+        plan: optimizerResult.output.optimized_plan,
+        total_minutes: optimizerResult.output.total_minutes,
+        warnings: [
+          ...optimizerResult.output.issues.map((i) => i.description),
+          ...optimizerResult.output.warnings.map((w) => w.description)
+        ]
+      }
+
+      // Step 3: Delete the old action plan (cascade will delete phases and tasks)
+      await dbDeleteActionPlan(id)
+
+      // Step 4: Save the new action plan
+      await dbSaveActionPlan(goal.id, actionPlanResult)
+
+      // Step 5: Refetch action plans to get the fully populated data
+      await get().fetchActionPlans(userId)
+
+      set({ isRegenerating: null, error: null })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to regenerate action plan'
+      set({ isRegenerating: null, error: message })
+      throw error
+    }
+  },
+
+  // ============================================================================
   // Local State Actions
   // ============================================================================
 
@@ -521,6 +635,7 @@ export const useActionPlansStore = create<ActionPlansState>((set, get) => ({
       isLoading: false,
       isUpdatingStatus: null,
       isCompletingTask: null,
+      isRegenerating: null,
       error: null
     })
   },

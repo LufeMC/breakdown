@@ -28,3 +28,6 @@ export type { KanbanCardProps } from './KanbanCard'
 
 export { EnergySelector, EnergySelectorModal } from './EnergySelector'
 export type { EnergySelectorProps, EnergySelectorModalProps } from './EnergySelector'
+
+export { RegenerateActionPlanModal } from './RegenerateActionPlanModal'
+export type { RegenerateActionPlanModalProps } from './RegenerateActionPlanModal'
