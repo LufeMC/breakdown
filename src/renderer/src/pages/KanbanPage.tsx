@@ -11,7 +11,10 @@ import { useEffect } from 'react'
 import { useAuth } from '@renderer/contexts'
 import { useActionPlansStore } from '@renderer/stores'
 import type { KanbanStatus } from '@renderer/types/database'
-import type { ActionPlanWithProgress } from '@renderer/stores/useActionPlansStore'
+import type {
+  ActionPlanWithProgress,
+  ActionPlanSubstate
+} from '@renderer/stores/useActionPlansStore'
 
 // ============================================================================
 // Types
@@ -27,9 +30,49 @@ interface ColumnConfig {
   countBgColor: string
 }
 
+interface SwimlaneConfig {
+  substate: ActionPlanSubstate
+  title: string
+  percentRange: string
+  bgColor: string
+  headerBgColor: string
+  textColor: string
+}
+
 // ============================================================================
 // Constants
 // ============================================================================
+
+/**
+ * Swimlane configuration for In Progress column
+ * Cards auto-sort into swimlanes based on task completion percentage
+ */
+const SWIMLANE_CONFIG: SwimlaneConfig[] = [
+  {
+    substate: 'just_started',
+    title: 'Just Started',
+    percentRange: '1-33%',
+    bgColor: 'bg-sky-50/50',
+    headerBgColor: 'bg-sky-100/60',
+    textColor: 'text-sky-400'
+  },
+  {
+    substate: 'midway',
+    title: 'Midway',
+    percentRange: '34-66%',
+    bgColor: 'bg-sky-50/70',
+    headerBgColor: 'bg-sky-100/80',
+    textColor: 'text-sky-400'
+  },
+  {
+    substate: 'almost_done',
+    title: 'Almost Done',
+    percentRange: '67-99%',
+    bgColor: 'bg-sky-100/50',
+    headerBgColor: 'bg-sky-200/60',
+    textColor: 'text-sky-400'
+  }
+]
 
 const COLUMN_CONFIG: ColumnConfig[] = [
   {
@@ -181,15 +224,69 @@ function KanbanCard({ actionPlan }: KanbanCardProps): React.JSX.Element {
 }
 
 // ============================================================================
+// Swimlane Component (for In Progress column)
+// ============================================================================
+
+interface SwimlaneProps {
+  config: SwimlaneConfig
+  actionPlans: ActionPlanWithProgress[]
+}
+
+function Swimlane({ config, actionPlans }: SwimlaneProps): React.JSX.Element {
+  return (
+    <div className={`rounded-xl ${config.bgColor} p-3 mb-3 last:mb-0`}>
+      {/* Swimlane Header */}
+      <div
+        className={`rounded-lg ${config.headerBgColor} px-3 py-2 mb-3 flex items-center justify-between`}
+      >
+        <div className="flex items-center gap-2">
+          <span className={`font-heading font-semibold text-sm ${config.textColor}`}>
+            {config.title}
+          </span>
+          <span className={`font-body text-xs ${config.textColor} opacity-70`}>
+            ({config.percentRange})
+          </span>
+        </div>
+        <span
+          className={`${config.headerBgColor} ${config.textColor} px-1.5 py-0.5 rounded-full text-xs font-semibold min-w-[20px] text-center`}
+        >
+          {actionPlans.length}
+        </span>
+      </div>
+
+      {/* Cards in swimlane */}
+      <div className="space-y-2">
+        {actionPlans.length === 0 ? (
+          <div className="text-center py-2">
+            <p className={`font-body text-xs ${config.textColor} opacity-50`}>
+              No items
+            </p>
+          </div>
+        ) : (
+          actionPlans.map((plan) => <KanbanCard key={plan.id} actionPlan={plan} />)
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ============================================================================
 // Kanban Column Component
 // ============================================================================
 
 interface KanbanColumnProps {
   config: ColumnConfig
   actionPlans: ActionPlanWithProgress[]
+  getActionPlansBySubstate?: (substate: ActionPlanSubstate) => ActionPlanWithProgress[]
 }
 
-function KanbanColumn({ config, actionPlans }: KanbanColumnProps): React.JSX.Element {
+function KanbanColumn({
+  config,
+  actionPlans,
+  getActionPlansBySubstate
+}: KanbanColumnProps): React.JSX.Element {
+  const isInProgressColumn = config.status === 'in_progress'
+
   return (
     <div
       className={`rounded-2xl ${config.bgColor} p-4 min-h-[400px] flex flex-col`}
@@ -208,12 +305,31 @@ function KanbanColumn({ config, actionPlans }: KanbanColumnProps): React.JSX.Ele
         </div>
       </div>
 
-      {/* Cards */}
-      <div className="flex-1 space-y-3">
-        {actionPlans.map((plan) => (
-          <KanbanCard key={plan.id} actionPlan={plan} />
-        ))}
-      </div>
+      {/* Swimlanes for In Progress column */}
+      {isInProgressColumn && getActionPlansBySubstate ? (
+        <div className="flex-1">
+          {SWIMLANE_CONFIG.map((swimlaneConfig) => {
+            // Filter action plans that are in_progress AND match this substate
+            const swimlanePlans = actionPlans.filter(
+              (plan) => plan.substate === swimlaneConfig.substate
+            )
+            return (
+              <Swimlane
+                key={swimlaneConfig.substate}
+                config={swimlaneConfig}
+                actionPlans={swimlanePlans}
+              />
+            )
+          })}
+        </div>
+      ) : (
+        /* Regular cards for other columns */
+        <div className="flex-1 space-y-3">
+          {actionPlans.map((plan) => (
+            <KanbanCard key={plan.id} actionPlan={plan} />
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -229,7 +345,8 @@ export function KanbanPage(): React.JSX.Element {
     isLoading,
     error,
     fetchActionPlans,
-    getActionPlansByStatus
+    getActionPlansByStatus,
+    getActionPlansBySubstate
   } = useActionPlansStore()
 
   // Fetch action plans on mount
@@ -275,6 +392,9 @@ export function KanbanPage(): React.JSX.Element {
               key={config.status}
               config={config}
               actionPlans={getActionPlansByStatus(config.status)}
+              getActionPlansBySubstate={
+                config.status === 'in_progress' ? getActionPlansBySubstate : undefined
+              }
             />
           ))}
         </div>
