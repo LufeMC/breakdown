@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import { RegisterPage } from '@renderer/pages'
+import { RegisterPage, LoginPage } from '@renderer/pages'
 
 function HomePage(): React.JSX.Element {
   return (
@@ -18,6 +18,7 @@ function App(): React.JSX.Element {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/login" element={<LoginPage />} />
       </Routes>
     </BrowserRouter>
   )
