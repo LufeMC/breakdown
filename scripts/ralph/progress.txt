@@ -21,6 +21,8 @@ Started: Tue Jan 27 18:58:08 PST 2026
 - Use `getJSONCompletion<T>({ systemPrompt, userPrompt, validate? })` for structured JSON responses with automatic retries
 - AI agents in `src/renderer/src/lib/agents/` - each agent has input/output types, system prompt, user prompt generator, and validation function
 - Breakdown orchestrator in `src/renderer/src/lib/breakdown/orchestrator.ts` - use `cascadeBreakdown()` for goal breakdown, handles clarification flow
+- Breakdown database operations in `src/renderer/src/lib/breakdown/database.ts` - use `saveSubGoals()`, `saveActionPlan()`, and status update helpers
+- UI components in `src/renderer/src/components/` - import as `import { ComponentName } from '@renderer/components'`
 
 ---
 
@@ -329,4 +331,38 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - `buildParentChain()` helper builds ParentGoalInfo[] from Goal[]
   - `CascadeBreakdownError` includes goalId and stage ('breakdown' | 'action_plan' | 'optimization')
   - Database operations (saving goals/action plans) are handled by US-022, not this orchestrator
+---
+
+## 2026-01-27 - US-022
+- What was implemented: Created database operations module for cascade breakdown persistence
+- Files changed:
+  - `src/renderer/src/lib/breakdown/database.ts` - New module with all database operations for breakdown
+- **Learnings for future iterations:**
+  - Database operations location: `src/renderer/src/lib/breakdown/database.ts` - import as `import { saveSubGoals, saveActionPlan, ... } from '@renderer/lib/breakdown/database'`
+  - `saveSubGoals(goals: GoalInsert[])` inserts multiple AI-generated sub-goals at once
+  - `saveActionPlan(goalId, planResult)` inserts action_plan, phases, and tasks in sequence
+  - All goals inserted via `saveSubGoals` automatically get `is_ai_generated: true`
+  - Status update helpers: `markGoalBreakdownReady()`, `markGoalBreakdownFailed()`, `markGoalBreakingDown()`
+  - High-level helpers: `saveSubGoalsWithStatusUpdate()`, `saveActionPlanWithStatusUpdate()` handle status updates on success/failure
+  - `deleteActionPlan()` and `deleteGoalWithDescendants()` for regeneration use cases
+  - `BreakdownDatabaseError` class includes operation type: 'save_goals' | 'save_action_plan' | 'update_status'
+  - Supabase JS client doesn't support true transactions, so operations are sequential with FK cascade cleanup
+  - On saveActionPlan failure, orphaned action_plans are cleaned up before throwing
+---
+
+## 2026-01-27 - US-023
+- What was implemented: Created ClarifyingQuestionsModal component for displaying AI clarifying questions
+- Files changed:
+  - `src/renderer/src/components/ClarifyingQuestionsModal.tsx` - New modal component with full implementation
+  - `src/renderer/src/components/index.ts` - Barrel export for components
+- **Learnings for future iterations:**
+  - Components directory: `src/renderer/src/components/` - import as `import { ClarifyingQuestionsModal } from '@renderer/components'`
+  - `ClarifyingQuestionsModal` displays questions with lettered options (A, B, C, D) using the pastel design system
+  - Props: `questions` (ClarifyingQuestion[]), `onSubmit`, `onCancel`, `isLoading?`, `goalTitle?`
+  - Component handles 'Other' option with text input per question
+  - Uses state array tracking `selectedIndex` (-2=none, -1=Other, >=0=option) and `otherText` per question
+  - Submit button disabled until all questions answered (option selected or Other text provided)
+  - Uses `ClarifyingQuestion` type from `@renderer/lib/agents/goalBreakdown`
+  - Helper `parseOptionText()` removes leading letters like "A)" from option strings if present
+  - Manual browser verification needed (no dev-browser skill available)
 ---
