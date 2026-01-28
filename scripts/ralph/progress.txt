@@ -718,3 +718,19 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Cascade stops when: no parent goal, or not all siblings are completed
   - No browser verification performed (no dev-browser skill available)
 ---
+
+## 2026-01-28 - US-044
+- What was implemented: Created Kanban filter by goal hierarchy dropdown
+- Files changed:
+  - `src/renderer/src/pages/KanbanPage.tsx` - Added GoalFilterDropdown component and filter logic
+- **Learnings for future iterations:**
+  - `useSearchParams` from react-router-dom for persisting filter in URL (?filter=goalId)
+  - `buildFilterOptions()` constructs hierarchical options: Quarterly > Monthly > Weekly with indentation levels
+  - `getDescendantGoalIds()` uses BFS queue to find all descendant goal IDs for filtering
+  - Filter dropdown shows horizon badges (Q/M/W) with pastel colors for each level
+  - `filteredActionPlans` computed with `useMemo` based on filterGoalId and goals
+  - Separate `isFilteredEmpty` check for when filter returns no results but action plans exist
+  - Filter empty state includes "Clear filter" button to reset selection
+  - Clear filter button (X icon) appears next to dropdown when filter is active
+  - Manual browser verification needed (no dev-browser skill available)
+---
