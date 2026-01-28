@@ -10,3 +10,6 @@ export type { ProtectedRouteProps } from './ProtectedRoute'
 
 export { Layout } from './Layout'
 export type { LayoutProps } from './Layout'
+
+export { GoalCreationModal } from './GoalCreationModal'
+export type { GoalCreationModalProps, GoalFormData } from './GoalCreationModal'

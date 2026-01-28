@@ -8,6 +8,8 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '@renderer/contexts'
+import { GoalCreationModal } from './GoalCreationModal'
+import type { GoalFormData } from './GoalCreationModal'
 
 // ============================================================================
 // Types
@@ -171,6 +173,25 @@ function ChevronDownIcon(): React.JSX.Element {
   )
 }
 
+function PlusIcon(): React.JSX.Element {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <line x1="5" y1="12" x2="19" y2="12" />
+    </svg>
+  )
+}
+
 // ============================================================================
 // Energy Level Indicator Component
 // ============================================================================
@@ -271,6 +292,8 @@ export function Layout({ children }: LayoutProps): React.JSX.Element {
   const { user, signOut } = useAuth()
   const location = useLocation()
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
+  const [isGoalModalOpen, setIsGoalModalOpen] = useState(false)
+  const [isCreatingGoal, setIsCreatingGoal] = useState(false)
 
   // TODO: Get energy level from daily_states store when implemented
   const energyLevel: 'low' | 'medium' | 'high' | null = null
@@ -283,6 +306,29 @@ export function Layout({ children }: LayoutProps): React.JSX.Element {
   const handleEnergyClick = () => {
     // TODO: Open energy selector modal when implemented
     console.log('Energy selector clicked')
+  }
+
+  const handleOpenGoalModal = () => {
+    setIsGoalModalOpen(true)
+  }
+
+  const handleCloseGoalModal = () => {
+    if (!isCreatingGoal) {
+      setIsGoalModalOpen(false)
+    }
+  }
+
+  const handleSaveGoal = async (goalData: GoalFormData) => {
+    setIsCreatingGoal(true)
+    try {
+      // TODO: Call goals store createGoal action in US-033
+      console.log('Saving goal:', goalData)
+      // For now, just close the modal after a brief delay to show loading state
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      setIsGoalModalOpen(false)
+    } finally {
+      setIsCreatingGoal(false)
+    }
   }
 
   return (
@@ -326,8 +372,21 @@ export function Layout({ children }: LayoutProps): React.JSX.Element {
               })}
             </nav>
 
-            {/* Right side: Energy + User menu */}
+            {/* Right side: Add Goal + Energy + User menu */}
             <div className="flex items-center gap-3">
+              {/* Add Goal Button */}
+              <button
+                onClick={handleOpenGoalModal}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg
+                  bg-coral-300 hover:bg-coral-400 text-white
+                  font-body text-sm font-medium shadow-soft hover:shadow-soft-md
+                  transition-all duration-200"
+                aria-label="Create new goal"
+              >
+                <PlusIcon />
+                <span className="hidden sm:inline">New Goal</span>
+              </button>
+
               {/* Energy Level Indicator */}
               <EnergyIndicator level={energyLevel} onClick={handleEnergyClick} />
 
@@ -411,6 +470,14 @@ export function Layout({ children }: LayoutProps): React.JSX.Element {
 
       {/* Main content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">{children}</main>
+
+      {/* Goal Creation Modal */}
+      <GoalCreationModal
+        isOpen={isGoalModalOpen}
+        onClose={handleCloseGoalModal}
+        onSave={handleSaveGoal}
+        isLoading={isCreatingGoal}
+      />
     </div>
   )
 }
