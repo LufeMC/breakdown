@@ -5,6 +5,7 @@
  */
 
 import type { GoalHorizon } from '@renderer/types/database'
+import { getJSONCompletion, LLMError, isLLMConfigured } from '@renderer/lib/llm'
 
 // ============================================================================
 // Input Types
@@ -219,6 +220,20 @@ export function generateBreakdownUserPrompt(input: GoalBreakdownInput): string {
 // ============================================================================
 
 /**
+ * Result of a goal breakdown operation
+ */
+export interface GoalBreakdownResult {
+  /** The breakdown output from the LLM */
+  output: GoalBreakdownOutput
+  /** Token usage statistics */
+  usage: {
+    promptTokens: number
+    completionTokens: number
+    totalTokens: number
+  }
+}
+
+/**
  * Type guard to validate GoalBreakdownOutput structure
  */
 export function isValidGoalBreakdownOutput(response: unknown): response is GoalBreakdownOutput {
@@ -266,4 +281,127 @@ export function isValidGoalBreakdownOutput(response: unknown): response is GoalB
   }
 
   return true
+}
+
+// ============================================================================
+// Main Function
+// ============================================================================
+
+/**
+ * Error thrown when the Goal Breakdown Agent encounters an issue
+ */
+export class GoalBreakdownError extends Error {
+  constructor(
+    message: string,
+    public readonly cause?: unknown
+  ) {
+    super(message)
+    this.name = 'GoalBreakdownError'
+  }
+}
+
+/**
+ * Breaks down a goal into sub-goals at the next lower horizon level.
+ *
+ * This function calls the LLM to analyze the goal and either:
+ * 1. Return clarifying questions if the goal is too vague
+ * 2. Return 2-5 sub-goals at the next lower horizon level
+ *
+ * @param input - The goal data to break down
+ * @returns The breakdown result with sub-goals or clarifying questions
+ * @throws GoalBreakdownError if the breakdown fails
+ * @throws LLMError if the LLM call fails
+ *
+ * @example
+ * ```typescript
+ * const result = await breakdownGoal({
+ *   goal_title: 'Launch MVP',
+ *   horizon: 'quarterly',
+ *   deadline: '2024-03-31',
+ *   confidence: 'I need help',
+ *   context: 'Building a task management app',
+ *   parent_chain: []
+ * })
+ *
+ * if (result.output.needs_clarification) {
+ *   // Show questions to user
+ *   console.log(result.output.questions)
+ * } else {
+ *   // Use the generated sub-goals
+ *   console.log(result.output.sub_goals)
+ * }
+ * ```
+ */
+export async function breakdownGoal(input: GoalBreakdownInput): Promise<GoalBreakdownResult> {
+  // Validate that we can break down this goal
+  if (!canBreakdown(input.horizon)) {
+    throw new GoalBreakdownError(
+      `Cannot break down a ${input.horizon} goal. Daily goals should be converted to Action Plans instead.`
+    )
+  }
+
+  // Check if LLM is configured
+  if (!isLLMConfigured()) {
+    throw new GoalBreakdownError(
+      'OpenAI API key is not configured. Please set VITE_OPENAI_API_KEY in your .env file.'
+    )
+  }
+
+  // Generate the user prompt
+  const userPrompt = generateBreakdownUserPrompt(input)
+
+  try {
+    // Call the LLM with validation
+    const result = await getJSONCompletion<GoalBreakdownOutput>({
+      systemPrompt: GOAL_BREAKDOWN_SYSTEM_PROMPT,
+      userPrompt,
+      validate: isValidGoalBreakdownOutput
+    })
+
+    return {
+      output: result.data,
+      usage: result.usage
+    }
+  } catch (error) {
+    // Re-throw LLM errors as-is
+    if (error instanceof LLMError) {
+      throw error
+    }
+
+    // Wrap other errors
+    throw new GoalBreakdownError('Failed to break down goal', error)
+  }
+}
+
+/**
+ * Breaks down a goal with additional context from user answers to clarifying questions.
+ *
+ * This is used when the first breakdown attempt returned needs_clarification: true
+ * and the user has answered the questions.
+ *
+ * @param input - The original goal data
+ * @param questions - The clarifying questions that were asked
+ * @param answers - The user's answers to the questions
+ * @returns The breakdown result with sub-goals
+ */
+export async function breakdownGoalWithAnswers(
+  input: GoalBreakdownInput,
+  questions: ClarifyingQuestion[],
+  answers: string[]
+): Promise<GoalBreakdownResult> {
+  // Build additional context from questions and answers
+  const qaContext = questions
+    .map((q, i) => `Q: ${q.question}\nA: ${answers[i] || 'No answer provided'}`)
+    .join('\n\n')
+
+  // Append the Q&A to the context
+  const updatedInput: GoalBreakdownInput = {
+    ...input,
+    context: input.context
+      ? `${input.context}\n\n## Clarification\n${qaContext}`
+      : `## Clarification\n${qaContext}`
+  }
+
+  // Call breakdownGoal with the updated context
+  return breakdownGoal(updatedInput)
 }
