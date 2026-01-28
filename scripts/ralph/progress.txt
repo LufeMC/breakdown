@@ -682,3 +682,18 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Optimistic updates with rollback are already implemented in useActionPlansStore's `updateActionPlanStatus`
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-28 - US-042
+- What was implemented: Quick task toggle feature on Kanban cards - click to expand inline task list
+- Files changed:
+  - `src/renderer/src/components/KanbanCard.tsx` - Added expandable task list with checkboxes, phase headers, and real-time progress updates
+- **Learnings for future iterations:**
+  - KanbanCard now supports `isExpanded` and `onExpandChange` props for controlled expansion (optional - uses internal state by default)
+  - Task completion uses optimistic updates via `completeTask()` from useActionPlansStore (already handles swimlane movement)
+  - Click-outside detection uses `mousedown` listener added on next tick to avoid immediate close from opening click
+  - Escape key closes expanded card for keyboard accessibility
+  - Drag is disabled when card is expanded (`useDraggable.disabled` option)
+  - Combined ref pattern for both dnd-kit setNodeRef and click-outside cardRef
+  - `ENERGY_BADGE_STYLES` constant maps energy levels to visual styling (low=mint, medium=sky, high=coral)
+  - Manual browser verification needed (no dev-browser skill available)
+---
