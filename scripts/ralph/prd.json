@@ -1,0 +1,1054 @@
+{
+  "project": "Breakdown",
+  "branchName": "ralph/breakdown-full",
+  "description": "Breakdown - Personal Goal Management app with hierarchical goal breakdown, AI-powered Action Plans, Kanban board, and daily recommendations",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Initialize Electron + React + TypeScript project",
+      "description": "As a developer, I need a desktop app foundation to build upon.",
+      "acceptanceCriteria": [
+        "Create Electron app with React and TypeScript",
+        "Configure Vite for bundling",
+        "App window opens successfully",
+        "Hot reload works in development",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-002",
+      "title": "Set up Tailwind CSS and design system tokens",
+      "description": "As a developer, I need a styling foundation with the cute pastel theme.",
+      "acceptanceCriteria": [
+        "Install and configure Tailwind CSS",
+        "Add color palette: lavender (#E6E6FA), mint (#98FF98), peach (#FFCBA4), sky blue (#87CEEB), coral accent (#FF7F50)",
+        "Configure Nunito font for headings, Inter for body",
+        "Set border-radius defaults to 12-16px",
+        "Add soft shadow utilities",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "Configure Supabase client",
+      "description": "As a developer, I need Supabase connection for auth and data.",
+      "acceptanceCriteria": [
+        "Install @supabase/supabase-js",
+        "Create supabase client with environment variables",
+        "Add .env.example with SUPABASE_URL and SUPABASE_ANON_KEY placeholders",
+        "Export typed client for use in app",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-004",
+      "title": "Create goals table schema",
+      "description": "As a developer, I need the goals table to store user goals with hierarchy support.",
+      "acceptanceCriteria": [
+        "Create SQL migration file for goals table",
+        "Include columns: id (uuid), user_id, parent_goal_id (self-reference for hierarchy), title, horizon, deadline, confidence_level, context, status, breakdown_status, is_ai_generated, created_at, updated_at",
+        "Add check constraints for horizon ('daily', 'weekly', 'monthly', 'quarterly')",
+        "Add check constraints for status ('active', 'completed', 'dropped')",
+        "Add check constraints for breakdown_status ('pending', 'breaking_down', 'ready', 'failed')",
+        "Add indexes on parent_goal_id and (user_id, horizon)",
+        "Enable RLS with policy for user_id = auth.uid()",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-005",
+      "title": "Create action_plans table schema",
+      "description": "As a developer, I need the action_plans table to store generated plans for daily goals.",
+      "acceptanceCriteria": [
+        "Create SQL migration file for action_plans table",
+        "Include columns: id (uuid), goal_id (unique FK to goals, only daily goals), objective, done_when (text[]), constraints (text[]), risks (text[]), kanban_status, kanban_color, ai_context (jsonb), created_at, updated_at",
+        "Add check constraint for kanban_status ('todo', 'in_progress', 'completed')",
+        "Enable RLS with policy joining through goals table",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-006",
+      "title": "Create phases table schema",
+      "description": "As a developer, I need the phases table to group tasks within action plans.",
+      "acceptanceCriteria": [
+        "Create SQL migration file for phases table",
+        "Include columns: id (uuid), action_plan_id (FK), title, sort_order, status, created_at",
+        "Add check constraint for status ('pending', 'in_progress', 'completed')",
+        "Enable RLS with policy joining through action_plans and goals",
+        "Typecheck passes"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-007",
+      "title": "Create tasks table schema",
+      "description": "As a developer, I need the tasks table to store individual action items.",
+      "acceptanceCriteria": [
+        "Create SQL migration file for tasks table",
+        "Include columns: id (uuid), phase_id (FK), title, estimated_minutes (5-45), energy_required, status, sort_order, created_at, completed_at",
+        "Add check constraint for estimated_minutes between 5 and 45",
+        "Add check constraint for energy_required ('low', 'medium', 'high')",
+        "Add check constraint for status ('pending', 'completed')",
+        "Enable RLS with policy joining through phases, action_plans, goals",
+        "Typecheck passes"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-008",
+      "title": "Create daily_states and reflections tables",
+      "description": "As a developer, I need tables for daily energy levels and weekly reflections.",
+      "acceptanceCriteria": [
+        "Create SQL migration for daily_states: id, user_id, date, energy_level with unique (user_id, date)",
+        "Create SQL migration for reflections: id, user_id, week_start, summary, biggest_win, biggest_blocker, next_week_focus, ai_insights (jsonb)",
+        "Add check constraints for energy_level ('low', 'medium', 'high')",
+        "Enable RLS with user_id = auth.uid() policies",
+        "Typecheck passes"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-009",
+      "title": "Create daily_recommendations table schema",
+      "description": "As a developer, I need to store AI-generated daily recommendations.",
+      "acceptanceCriteria": [
+        "Create SQL migration for daily_recommendations table",
+        "Include columns: id (uuid), user_id, date, action_plan_id (FK), reason, priority, status, created_at",
+        "Add check constraint for status ('pending', 'accepted', 'dismissed', 'hidden')",
+        "Enable RLS with policy for user_id = auth.uid()",
+        "Typecheck passes"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-010",
+      "title": "Create database helper functions for progress calculation",
+      "description": "As a developer, I need SQL functions for calculating action plan progress.",
+      "acceptanceCriteria": [
+        "Create get_action_plan_progress(plan_uuid) function returning int (0-100)",
+        "Create get_action_plan_substate(plan_uuid) returning text ('not_started', 'just_started', 'midway', 'almost_done', 'completed')",
+        "just_started = 1-33%, midway = 34-66%, almost_done = 67-99%",
+        "Functions calculate based on task completion percentage",
+        "Typecheck passes"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-011",
+      "title": "Create TypeScript types for database schema",
+      "description": "As a developer, I need TypeScript types matching the database schema.",
+      "acceptanceCriteria": [
+        "Create types/database.ts with interfaces for all tables",
+        "Goal interface with horizon as 'daily' | 'weekly' | 'monthly' | 'quarterly'",
+        "ActionPlan interface with kanban_status as 'todo' | 'in_progress' | 'completed'",
+        "Phase, Task, DailyState, DailyRecommendation, Reflection interfaces",
+        "Export all types",
+        "Typecheck passes"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-012",
+      "title": "Configure OpenAI/Anthropic LLM client",
+      "description": "As a developer, I need an LLM client for AI-powered features.",
+      "acceptanceCriteria": [
+        "Install openai SDK (or @anthropic-ai/sdk)",
+        "Create lib/llm.ts with configured client",
+        "Add OPENAI_API_KEY (or ANTHROPIC_API_KEY) to .env.example",
+        "Create helper function for structured JSON output",
+        "Add error handling and retry logic",
+        "Typecheck passes"
+      ],
+      "priority": 12,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-013",
+      "title": "Create Goal Breakdown Agent (Agent 0) - Prompt and Types",
+      "description": "As a developer, I need the LLM prompt and types for breaking goals into sub-goals.",
+      "acceptanceCriteria": [
+        "Create lib/agents/goalBreakdown.ts",
+        "Define input type: { goal_title, horizon, deadline, confidence, context, parent_chain }",
+        "Define output type: { needs_clarification, questions?, sub_goals: { title, suggested_deadline, why }[] }",
+        "Create system prompt that breaks horizon N goals into horizon N-1 sub-goals",
+        "Prompt includes rules: 2-5 sub-goals, specific not generic, collectively exhaustive, mutually exclusive",
+        "Typecheck passes"
+      ],
+      "priority": 13,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-014",
+      "title": "Implement Goal Breakdown Agent (Agent 0) - LLM Call",
+      "description": "As a developer, I need the function that calls the LLM to break down goals.",
+      "acceptanceCriteria": [
+        "Create breakdownGoal() function in lib/agents/goalBreakdown.ts",
+        "Function takes goal data and returns structured sub-goals",
+        "Use JSON mode for structured output",
+        "Handle needs_clarification response with questions array",
+        "Validate output against expected schema",
+        "Typecheck passes"
+      ],
+      "priority": 14,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-015",
+      "title": "Create Action Plan Generator Agent (Agent 1) - Prompt and Types",
+      "description": "As a developer, I need the LLM prompt for generating Action Plans from daily goals.",
+      "acceptanceCriteria": [
+        "Create lib/agents/actionPlanGenerator.ts",
+        "Define input type: { daily_goal_title, parent_chain, context }",
+        "Define output type: { needs_clarification, questions?, action_plan: { objective, done_when[], phases: { title, tasks: { title, estimated_minutes }[] }[] } }",
+        "Create system prompt with task rules: atomic, action verb, 5-45 min, no vague verbs",
+        "Forbidden task starters: 'Think about', 'Work on', 'Finish', 'Continue'",
+        "Typecheck passes"
+      ],
+      "priority": 15,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-016",
+      "title": "Implement Action Plan Generator Agent (Agent 1) - LLM Call",
+      "description": "As a developer, I need the function that generates Action Plans.",
+      "acceptanceCriteria": [
+        "Create generateActionPlan() function in lib/agents/actionPlanGenerator.ts",
+        "Function takes daily goal with ancestor chain",
+        "Returns structured Action Plan with phases and tasks",
+        "Validate task titles start with action verbs",
+        "Validate estimated_minutes are between 5-45",
+        "Typecheck passes"
+      ],
+      "priority": 16,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-017",
+      "title": "Create Action Plan Optimizer Agent (Agent 2) - Prompt and Types",
+      "description": "As a developer, I need the LLM prompt for optimizing Action Plans.",
+      "acceptanceCriteria": [
+        "Create lib/agents/actionPlanOptimizer.ts",
+        "Define input type: { action_plan }",
+        "Define output type: { is_valid, issues[], optimized_plan with energy_required per task, total_minutes, warnings[] }",
+        "Create system prompt that assigns energy levels: low (routine), medium (focus), high (deep concentration)",
+        "Prompt validates total time < 4 hours and correct task ordering",
+        "Typecheck passes"
+      ],
+      "priority": 17,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-018",
+      "title": "Implement Action Plan Optimizer Agent (Agent 2) - LLM Call",
+      "description": "As a developer, I need the function that optimizes Action Plans.",
+      "acceptanceCriteria": [
+        "Create optimizeActionPlan() function in lib/agents/actionPlanOptimizer.ts",
+        "Function takes generated Action Plan from Agent 1",
+        "Returns optimized plan with energy levels on all tasks",
+        "Flags plans exceeding 4 hours total",
+        "Returns warnings for any issues found",
+        "Typecheck passes"
+      ],
+      "priority": 18,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-019",
+      "title": "Create Daily Recommendation Agent (Agent 3) - Prompt and Types",
+      "description": "As a developer, I need the LLM prompt for generating daily recommendations.",
+      "acceptanceCriteria": [
+        "Create lib/agents/dailyRecommendation.ts",
+        "Define input type: { energy_level, active_action_plans[], yesterday_completed[], stuck_items[] }",
+        "Define output type: { recommendations: { action_plan_id, reason, priority, energy_match }[], summary }",
+        "Create system prompt with prioritization: deadline proximity, energy match, momentum, strategic value, unblocking",
+        "Typecheck passes"
+      ],
+      "priority": 19,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-020",
+      "title": "Implement Daily Recommendation Agent (Agent 3) - LLM Call",
+      "description": "As a developer, I need the function that generates daily recommendations.",
+      "acceptanceCriteria": [
+        "Create generateDailyRecommendations() function",
+        "Function takes user's energy level and active Action Plans",
+        "Returns 3-5 prioritized recommendations with reasons",
+        "Each recommendation includes energy_match indicator (good/okay/stretch)",
+        "Typecheck passes"
+      ],
+      "priority": 20,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-021",
+      "title": "Create Goal Breakdown Orchestrator - Cascade Logic",
+      "description": "As a developer, I need orchestration to cascade goal breakdown from any horizon to Action Plans.",
+      "acceptanceCriteria": [
+        "Create lib/breakdown/orchestrator.ts",
+        "Create cascadeBreakdown() function that recursively breaks down goals",
+        "Quarterly goal → calls Agent 0 → creates Monthly goals → recurses",
+        "Monthly goal → calls Agent 0 → creates Weekly goals → recurses",
+        "Weekly goal → calls Agent 0 → creates Daily goals → recurses",
+        "Daily goal → calls Agent 1 + Agent 2 → creates Action Plan",
+        "Updates breakdown_status at each step",
+        "Typecheck passes"
+      ],
+      "priority": 21,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-022",
+      "title": "Implement cascade breakdown database operations",
+      "description": "As a developer, I need database operations to save cascaded goals and Action Plans.",
+      "acceptanceCriteria": [
+        "Create saveSubGoals() function that inserts goals with parent_goal_id",
+        "Create saveActionPlan() function that inserts action_plan, phases, and tasks",
+        "Set is_ai_generated = true for AI-created goals",
+        "Update parent goal's breakdown_status to 'ready' when complete",
+        "Handle errors by setting breakdown_status to 'failed'",
+        "Typecheck passes"
+      ],
+      "priority": 22,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-023",
+      "title": "Create clarifying questions UI component",
+      "description": "As a user, I want to answer AI's clarifying questions when my goal is ambiguous.",
+      "acceptanceCriteria": [
+        "Create ClarifyingQuestionsModal component",
+        "Display questions with lettered options (A, B, C, D)",
+        "Allow selecting one option per question",
+        "Include 'Other' option with text input",
+        "Submit button sends answers back to Agent",
+        "Cute pastel styling",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 23,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-024",
+      "title": "Integrate clarifying questions into breakdown flow",
+      "description": "As a developer, I need the breakdown flow to pause for clarifying questions.",
+      "acceptanceCriteria": [
+        "When Agent returns needs_clarification: true, show ClarifyingQuestionsModal",
+        "After user answers, re-call Agent with answers appended to context",
+        "Continue breakdown cascade after clarification",
+        "Handle multiple rounds of clarification if needed",
+        "Typecheck passes"
+      ],
+      "priority": 24,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-025",
+      "title": "Create registration page UI",
+      "description": "As a new user, I want to create an account with email and password.",
+      "acceptanceCriteria": [
+        "Create /register route",
+        "Email input field with validation",
+        "Password input field with minimum 8 characters",
+        "Confirm password field that must match",
+        "Submit button with loading state",
+        "Link to login page",
+        "Cute pastel styling",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 25,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-026",
+      "title": "Implement registration with Supabase Auth",
+      "description": "As a new user, I want my registration to create a Supabase account.",
+      "acceptanceCriteria": [
+        "On form submit, call supabase.auth.signUp with email and password",
+        "Show error message if registration fails",
+        "Show success message asking user to verify email",
+        "Disable form during submission",
+        "Typecheck passes"
+      ],
+      "priority": 26,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-027",
+      "title": "Create login page UI",
+      "description": "As a returning user, I want to log in with email and password.",
+      "acceptanceCriteria": [
+        "Create /login route",
+        "Email input field",
+        "Password input field",
+        "Remember me checkbox",
+        "Submit button with loading state",
+        "Forgot password link",
+        "Link to registration page",
+        "Cute pastel styling",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 27,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-028",
+      "title": "Implement login with Supabase Auth",
+      "description": "As a returning user, I want to authenticate with Supabase.",
+      "acceptanceCriteria": [
+        "On form submit, call supabase.auth.signInWithPassword",
+        "Show error message if login fails",
+        "Redirect to Kanban board on success",
+        "Store session in local storage if 'remember me' checked",
+        "Typecheck passes"
+      ],
+      "priority": 28,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-029",
+      "title": "Create auth context and protected routes",
+      "description": "As a developer, I need auth state management and route protection.",
+      "acceptanceCriteria": [
+        "Create AuthContext with user state and loading state",
+        "Listen to supabase.auth.onAuthStateChange",
+        "Create ProtectedRoute component that redirects to /login if not authenticated",
+        "Create useAuth hook for accessing auth state",
+        "Typecheck passes"
+      ],
+      "priority": 29,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-030",
+      "title": "Create app layout with navigation",
+      "description": "As a user, I want consistent navigation across the app.",
+      "acceptanceCriteria": [
+        "Create Layout component with header and main content area",
+        "Header shows app name 'Breakdown' with cute styling",
+        "Navigation links: Kanban (home), Goals, My Day, Weekly Review",
+        "User menu with logout option",
+        "Energy level indicator in header",
+        "Cute pastel colors and rounded corners",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 30,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-031",
+      "title": "Create Zustand store for goals",
+      "description": "As a developer, I need state management for goals.",
+      "acceptanceCriteria": [
+        "Install zustand",
+        "Create useGoalsStore with goals array state",
+        "Add fetchGoals action that queries Supabase with hierarchy",
+        "Add createGoal action that triggers breakdown cascade",
+        "Add updateGoal and deleteGoal actions",
+        "Handle loading and error states",
+        "Typecheck passes"
+      ],
+      "priority": 31,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-032",
+      "title": "Create goal creation modal UI",
+      "description": "As a user, I want to capture a goal quickly.",
+      "acceptanceCriteria": [
+        "Modal opens from '+' button in nav",
+        "Single text input for goal title (auto-focus)",
+        "Horizon selector: Daily / Weekly / Monthly / Quarterly (pill buttons)",
+        "Optional deadline date picker",
+        "Confidence selector: 'I know how' / 'I need help' (toggle)",
+        "Optional context textarea",
+        "Save button with loading state",
+        "Cute pastel styling",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 32,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-033",
+      "title": "Implement goal creation with automatic breakdown trigger",
+      "description": "As a user, I want my goal saved and automatically broken down.",
+      "acceptanceCriteria": [
+        "On save, insert goal to Supabase with user_id",
+        "Set breakdown_status to 'breaking_down'",
+        "Trigger cascadeBreakdown() asynchronously",
+        "Close modal and show 'Breaking down your goal...' toast",
+        "Update goal list when breakdown completes",
+        "Typecheck passes"
+      ],
+      "priority": 33,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-034",
+      "title": "Create goals list view by horizon with breakdown status",
+      "description": "As a user, I want to see all my goals organized by horizon.",
+      "acceptanceCriteria": [
+        "Create /goals route",
+        "Tab navigation: Daily / Weekly / Monthly / Quarterly",
+        "Each tab shows goals at that horizon only",
+        "Goal cards show: title, deadline, breakdown status badge",
+        "Breakdown status: pending (gray), breaking down (blue spinner), ready (green), failed (red)",
+        "Empty state with cute illustration",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 34,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-035",
+      "title": "Create goal card component with AI badge",
+      "description": "As a user, I want to see goal details at a glance.",
+      "acceptanceCriteria": [
+        "Card shows goal title prominently",
+        "Shows parent goal name if exists (smaller text)",
+        "Deadline displayed if set",
+        "AI-generated goals have subtle 'AI' badge",
+        "Hover reveals edit and delete buttons",
+        "Click expands to show children or Action Plan link",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 35,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-036",
+      "title": "Create goal hierarchy tree view",
+      "description": "As a user, I want to see how my goals break down into sub-goals.",
+      "acceptanceCriteria": [
+        "Add 'Tree View' tab to /goals page",
+        "Show goals as expandable tree structure",
+        "Root nodes are user-created goals (is_ai_generated = false)",
+        "Child nodes show AI-generated sub-goals indented",
+        "Color coding: Quarterly=purple, Monthly=blue, Weekly=green, Daily=orange",
+        "Daily goals show link to Action Plan",
+        "Collapse/expand all button",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 36,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-037",
+      "title": "Create Zustand store for action plans",
+      "description": "As a developer, I need state management for action plans.",
+      "acceptanceCriteria": [
+        "Create useActionPlansStore with actionPlans array state",
+        "Add fetchActionPlans action that queries with phases and tasks joined",
+        "Add updateActionPlanStatus action for Kanban moves",
+        "Add completeTask action",
+        "Handle loading and error states",
+        "Typecheck passes"
+      ],
+      "priority": 37,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-038",
+      "title": "Create Kanban board layout with columns",
+      "description": "As a user, I want to see my Action Plans on a Kanban board.",
+      "acceptanceCriteria": [
+        "Create / (home) route showing Kanban",
+        "Three columns: To-do, In Progress, Complete",
+        "Columns have headers with count badges",
+        "Pastel background colors for columns",
+        "Responsive layout",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 38,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-039",
+      "title": "Create In Progress swimlanes",
+      "description": "As a user, I want to see granular progress within In Progress.",
+      "acceptanceCriteria": [
+        "In Progress column has 3 swimlanes: Just Started, Midway, Almost Done",
+        "Swimlane headers show percentage ranges (1-33%, 34-66%, 67-99%)",
+        "Swimlanes have subtle background color differentiation",
+        "Cards auto-sort into correct swimlane based on task completion",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 39,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-040",
+      "title": "Create Kanban card component",
+      "description": "As a user, I want to see Action Plan details on cards.",
+      "acceptanceCriteria": [
+        "Card shows daily goal title",
+        "Shows parent goal chain in smaller text (Weekly > Monthly)",
+        "Shows task progress: '3/8 tasks' with mini progress bar",
+        "Shows deadline if within 7 days",
+        "Left border colored by root quarterly goal's color",
+        "Soft shadow and rounded corners",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 40,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-041",
+      "title": "Implement Kanban drag and drop",
+      "description": "As a user, I want to drag Action Plans between columns.",
+      "acceptanceCriteria": [
+        "Install @dnd-kit/core and @dnd-kit/sortable",
+        "Cards are draggable between columns and swimlanes",
+        "Card lifts with shadow when dragging",
+        "Drop zones highlight on hover",
+        "On drop, update kanban_status in database",
+        "Optimistic update in Zustand store",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 41,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-042",
+      "title": "Create quick task toggle on Kanban cards",
+      "description": "As a user, I want to complete tasks without leaving Kanban.",
+      "acceptanceCriteria": [
+        "Click card to expand inline task list",
+        "Tasks shown as checkboxes grouped by phase",
+        "Phase headers shown above task groups",
+        "Checking task updates status to 'completed' in database",
+        "Progress bar updates in real-time",
+        "Card moves to correct swimlane based on new progress",
+        "Click elsewhere to collapse",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 42,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-043",
+      "title": "Implement completion cascade up goal hierarchy",
+      "description": "As a user, I want completing an Action Plan to cascade completion upward.",
+      "acceptanceCriteria": [
+        "When Action Plan moved to Complete, mark parent daily goal as 'completed'",
+        "Check if all sibling daily goals are complete",
+        "If all siblings complete, mark parent weekly goal as 'completed'",
+        "Continue cascade: weekly → monthly → quarterly",
+        "Update goal status in database and Zustand",
+        "Show confetti animation when quarterly goal completes",
+        "Typecheck passes"
+      ],
+      "priority": 43,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-044",
+      "title": "Create Kanban filter by goal hierarchy",
+      "description": "As a user, I want to filter Kanban to see Action Plans from a specific goal.",
+      "acceptanceCriteria": [
+        "Filter dropdown in Kanban header",
+        "Options: All, then grouped by Quarterly goals with Monthly/Weekly children",
+        "Selecting a goal shows only descendant Action Plans",
+        "Filter persists in URL params",
+        "Clear filter button",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 44,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-045",
+      "title": "Create energy level selector component",
+      "description": "As a user, I want to set my daily energy level.",
+      "acceptanceCriteria": [
+        "Create EnergySelector component with three battery icons",
+        "Low: battery 1/3 filled, Medium: 2/3 filled, High: 3/3 filled",
+        "Selection animates the battery fill",
+        "Saves to daily_states table for today",
+        "Show in header after selection",
+        "Click header indicator to change",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 45,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-046",
+      "title": "Create energy prompt on app open",
+      "description": "As a user, I want to be prompted for energy level when I open the app.",
+      "acceptanceCriteria": [
+        "On app load, check if energy_level set for today",
+        "If not set, show modal: 'How's your energy today?'",
+        "Display three energy options with cute icons",
+        "After selection, close modal and continue to Kanban",
+        "Store selection in daily_states",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 46,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-047",
+      "title": "Create My Day recommendations view",
+      "description": "As a user, I want to see AI recommendations for what to work on today.",
+      "acceptanceCriteria": [
+        "Create /my-day route",
+        "Show 3-5 recommended Action Plans",
+        "Each recommendation shows: title, parent goal, 'Why today?' reason, estimated time",
+        "Energy match indicator: green (good), yellow (okay), red (stretch)",
+        "Start button, Not today button, Hide button",
+        "Refresh button to regenerate",
+        "Cute empty state if no recommendations",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 47,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-048",
+      "title": "Integrate Daily Recommendation Agent into My Day",
+      "description": "As a developer, I need to connect the recommendation UI to Agent 3.",
+      "acceptanceCriteria": [
+        "On My Day load, call generateDailyRecommendations() with current data",
+        "Pass today's energy level, active Action Plans, recent completions",
+        "Save recommendations to daily_recommendations table",
+        "Display recommendations from database",
+        "Refresh button re-calls agent and updates recommendations",
+        "Typecheck passes"
+      ],
+      "priority": 48,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-049",
+      "title": "Implement recommendation accept/dismiss actions",
+      "description": "As a user, I want to accept or dismiss recommendations.",
+      "acceptanceCriteria": [
+        "Start button: update recommendation status to 'accepted', move Action Plan to In Progress",
+        "Not today button: update status to 'dismissed', hide from today's list",
+        "Hide button: update status to 'hidden', exclude from future recommendations",
+        "Auto-refresh recommendations after accepting one",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 49,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-050",
+      "title": "Create Action Plan detail view",
+      "description": "As a user, I want to see the full Action Plan with all tasks.",
+      "acceptanceCriteria": [
+        "Create /action-plan/[id] route",
+        "Show breadcrumb: Quarterly > Monthly > Weekly > Daily goal",
+        "Show objective and 'Done When' criteria list",
+        "Phases displayed as expandable accordion sections",
+        "Tasks as checkboxes with time estimate and energy badge",
+        "Regenerate button",
+        "Back to Kanban link",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 50,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-051",
+      "title": "Implement Action Plan regeneration",
+      "description": "As a user, I want to regenerate an Action Plan if it doesn't fit.",
+      "acceptanceCriteria": [
+        "Regenerate button on Action Plan detail",
+        "Optional feedback textarea: 'What should be different?'",
+        "Confirmation: 'This will replace the current plan'",
+        "Delete existing phases and tasks",
+        "Re-call Agent 1 + Agent 2 with feedback appended to context",
+        "Save new phases and tasks",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 51,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-052",
+      "title": "Create goal edit modal",
+      "description": "As a user, I want to edit my goals.",
+      "acceptanceCriteria": [
+        "Click goal card opens edit modal with current values",
+        "Can edit: title, deadline, confidence, context",
+        "Horizon field is disabled (read-only)",
+        "Save and Cancel buttons",
+        "Warning if goal has children: 'Editing this may affect the breakdown'",
+        "Option to regenerate breakdown checkbox",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 52,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-053",
+      "title": "Implement goal deletion with cascade",
+      "description": "As a user, I want to delete goals and their descendants.",
+      "acceptanceCriteria": [
+        "Delete button on goal card (hover state)",
+        "Count descendants before showing confirmation",
+        "Confirmation: 'Delete this goal and X sub-goals?'",
+        "On confirm, delete goal (FK cascade handles children)",
+        "Update Zustand store",
+        "Show success toast",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 53,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-054",
+      "title": "Implement goal breakdown regeneration",
+      "description": "As a user, I want to regenerate the breakdown if I don't like AI's suggestions.",
+      "acceptanceCriteria": [
+        "Regenerate button on goals with children",
+        "Optional feedback: 'What should be different?'",
+        "Count and show: 'This will replace X sub-goals and Y Action Plans'",
+        "Delete existing children",
+        "Re-trigger cascadeBreakdown() with feedback in context",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 54,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-055",
+      "title": "Create Weekly Review page layout",
+      "description": "As a user, I want a strategic weekly summary.",
+      "acceptanceCriteria": [
+        "Create /weekly-review route",
+        "Show week date range at top (Mon - Sun)",
+        "Section: 'What moved the needle' with completed Action Plans grouped by quarterly goal",
+        "Section: 'What stalled' with Action Plans in Just Started for >3 days",
+        "Goal progress bars showing completion percentage",
+        "Previous/Next week navigation",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 55,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-056",
+      "title": "Create weekly reflection form",
+      "description": "As a user, I want to save my weekly reflections.",
+      "acceptanceCriteria": [
+        "Reflection section at bottom of Weekly Review",
+        "Free-text 'My Reflection' textarea",
+        "Optional fields: Biggest win, Biggest blocker, Next week's focus",
+        "Save button with loading state",
+        "Load existing reflection if already saved for this week",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 56,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-057",
+      "title": "Add cute loading states throughout app",
+      "description": "As a user, I want delightful loading experiences.",
+      "acceptanceCriteria": [
+        "Create LoadingSpinner component with bouncing dots animation",
+        "Create SkeletonCard component for card placeholders",
+        "Use pastel colors from design system",
+        "Apply to: page loads, form submissions, Kanban updates, breakdown in progress",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 57,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-058",
+      "title": "Add cute empty states throughout app",
+      "description": "As a user, I want encouraging empty states.",
+      "acceptanceCriteria": [
+        "Create EmptyState component with illustration area",
+        "Kanban empty: 'No action plans yet. Create a goal to get started!'",
+        "Goals empty: 'What do you want to accomplish?'",
+        "My Day empty: 'Nothing planned for today. Enjoy the break!'",
+        "Weekly Review empty: 'No activity this week yet'",
+        "Pastel colors and friendly messaging",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 58,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-059",
+      "title": "Add confetti animation for completions",
+      "description": "As a user, I want celebration when I complete things.",
+      "acceptanceCriteria": [
+        "Install canvas-confetti",
+        "Trigger confetti burst when Action Plan moved to Complete",
+        "Trigger smaller confetti when task completed",
+        "Extra confetti when quarterly goal completes",
+        "Confetti uses pastel colors from design system",
+        "Animation is brief (1-2 seconds)",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 59,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-060",
+      "title": "Create onboarding flow",
+      "description": "As a new user, I want to understand how the app works.",
+      "acceptanceCriteria": [
+        "Show onboarding after first login (check localStorage flag)",
+        "4-step carousel with navigation dots",
+        "Step 1: 'Capture goals at any level'",
+        "Step 2: 'Watch them break down into action plans'",
+        "Step 3: 'Track progress on your board'",
+        "Step 4: 'Get daily recommendations that match your energy'",
+        "Skip button and Done button",
+        "Set localStorage flag on complete",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 60,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-061",
+      "title": "Configure Electron system tray",
+      "description": "As a user, I want quick access from system tray.",
+      "acceptanceCriteria": [
+        "App minimizes to system tray instead of closing",
+        "Tray icon shows app icon",
+        "Tray icon badge shows count of In Progress Action Plans",
+        "Click tray icon restores window",
+        "Right-click menu: 'My Day', 'Open Kanban', 'Quit'",
+        "Typecheck passes"
+      ],
+      "priority": 61,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-062",
+      "title": "Configure Electron build for distribution",
+      "description": "As a developer, I need to build distributable app packages.",
+      "acceptanceCriteria": [
+        "Configure electron-builder in package.json",
+        "Set app name to 'Breakdown'",
+        "Set app ID (com.breakdown.app)",
+        "Configure macOS build (.dmg)",
+        "Configure Windows build (.exe)",
+        "Configure Linux build (.AppImage)",
+        "Add app icons for all platforms",
+        "Build completes without errors",
+        "Typecheck passes"
+      ],
+      "priority": 62,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}
