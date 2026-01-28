@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import { RegisterPage, LoginPage, GoalsPage, KanbanPage, MyDayPage } from '@renderer/pages'
+import { RegisterPage, LoginPage, GoalsPage, KanbanPage, MyDayPage, ActionPlanDetailPage } from '@renderer/pages'
 import { AuthProvider, BreakdownProvider } from '@renderer/contexts'
 import { Layout, ProtectedRoute } from '@renderer/components'
 
@@ -28,6 +28,7 @@ function ProtectedApp(): React.JSX.Element {
         <Route path="/goals" element={<GoalsPage />} />
         <Route path="/my-day" element={<MyDayPage />} />
         <Route path="/weekly-review" element={<WeeklyReviewPage />} />
+        <Route path="/action-plan/:id" element={<ActionPlanDetailPage />} />
       </Routes>
     </Layout>
   )
