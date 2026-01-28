@@ -3,20 +3,23 @@
  *
  * Displays all goals organized by horizon with tab navigation.
  * Shows goal cards with title, deadline, and breakdown status badge.
+ * Includes a Tree View tab showing the full goal hierarchy.
  * Includes a cute empty state when no goals exist.
  */
 
 import { useEffect, useState } from 'react'
 import { useAuth } from '@renderer/contexts'
 import { useGoalsStore } from '@renderer/stores'
-import { GoalCard } from '@renderer/components'
+import { GoalCard, GoalTreeView } from '@renderer/components'
 import type { GoalHorizon } from '@renderer/types/database'
 
 // ============================================================================
 // Types
 // ============================================================================
 
-interface TabConfig {
+type ViewMode = 'horizon' | 'tree'
+
+interface HorizonTabConfig {
   value: GoalHorizon
   label: string
   color: string
@@ -28,7 +31,7 @@ interface TabConfig {
 // Constants
 // ============================================================================
 
-const TABS: TabConfig[] = [
+const HORIZON_TABS: HorizonTabConfig[] = [
   {
     value: 'daily',
     label: 'Daily',
@@ -68,7 +71,7 @@ interface EmptyStateProps {
 }
 
 function EmptyState({ horizon }: EmptyStateProps): React.JSX.Element {
-  const tabConfig = TABS.find((t) => t.value === horizon)
+  const tabConfig = HORIZON_TABS.find((t) => t.value === horizon)
 
   return (
     <div className="flex flex-col items-center justify-center py-16 px-4">
@@ -147,7 +150,8 @@ function LoadingSkeleton(): React.JSX.Element {
 
 export function GoalsPage(): React.JSX.Element {
   const { user } = useAuth()
-  const { isLoading, error, fetchGoals, getGoalsByHorizon } = useGoalsStore()
+  const { isLoading, error, fetchGoals, getGoalsByHorizon, getGoalHierarchy } = useGoalsStore()
+  const [viewMode, setViewMode] = useState<ViewMode>('horizon')
   const [activeTab, setActiveTab] = useState<GoalHorizon>('daily')
 
   // Fetch goals on mount
@@ -157,53 +161,51 @@ export function GoalsPage(): React.JSX.Element {
     }
   }, [user?.id, fetchGoals])
 
-  // Get goals for active tab
+  // Get goals for active tab (horizon view)
   const filteredGoals = getGoalsByHorizon(activeTab)
 
+  // Get goal hierarchy (tree view)
+  const goalHierarchy = getGoalHierarchy()
+
   // Get active tab config for styling
-  const activeTabConfig = TABS.find((t) => t.value === activeTab)
+  const activeTabConfig = HORIZON_TABS.find((t) => t.value === activeTab)
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6">
       {/* Header */}
-      <div className="mb-6">
-        <h1 className="font-heading text-2xl font-bold text-gray-800">Goals</h1>
-        <p className="font-body text-gray-500 mt-1">
-          Your goals organized by time horizon
-        </p>
-      </div>
+      <div className="flex items-start justify-between mb-6">
+        <div>
+          <h1 className="font-heading text-2xl font-bold text-gray-800">Goals</h1>
+          <p className="font-body text-gray-500 mt-1">
+            {viewMode === 'horizon'
+              ? 'Your goals organized by time horizon'
+              : 'Your goal hierarchy at a glance'}
+          </p>
+        </div>
 
-      {/* Tab Navigation */}
-      <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
-        {TABS.map((tab) => {
-          const isActive = activeTab === tab.value
-          const count = getGoalsByHorizon(tab.value).length
-
-          return (
-            <button
-              key={tab.value}
-              onClick={() => setActiveTab(tab.value)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg font-body font-medium transition-all duration-200 whitespace-nowrap
-                ${
-                  isActive
-                    ? `${tab.bgColor} ${tab.color} border-2 ${tab.borderColor} shadow-soft`
-                    : 'bg-white text-gray-500 border-2 border-lavender-100 hover:border-lavender-200'
-                }
-              `}
-            >
-              {tab.label}
-              {count > 0 && (
-                <span
-                  className={`px-1.5 py-0.5 rounded-full text-xs font-semibold ${
-                    isActive ? 'bg-white/50' : 'bg-lavender-100'
-                  }`}
-                >
-                  {count}
-                </span>
-              )}
-            </button>
-          )
-        })}
+        {/* View Mode Toggle */}
+        <div className="flex items-center bg-lavender-50 rounded-lg p-1">
+          <button
+            onClick={() => setViewMode('horizon')}
+            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all duration-200 ${
+              viewMode === 'horizon'
+                ? 'bg-white text-lavender-400 shadow-soft'
+                : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            By Horizon
+          </button>
+          <button
+            onClick={() => setViewMode('tree')}
+            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all duration-200 ${
+              viewMode === 'tree'
+                ? 'bg-white text-lavender-400 shadow-soft'
+                : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            Tree View
+          </button>
+        </div>
       </div>
 
       {/* Error State */}
@@ -213,22 +215,65 @@ export function GoalsPage(): React.JSX.Element {
         </div>
       )}
 
-      {/* Content */}
-      <div
-        className={`rounded-2xl p-4 ${activeTabConfig?.bgColor || 'bg-lavender-100'} bg-opacity-30`}
-      >
-        {isLoading ? (
-          <LoadingSkeleton />
-        ) : filteredGoals.length === 0 ? (
-          <EmptyState horizon={activeTab} />
-        ) : (
-          <div className="space-y-3">
-            {filteredGoals.map((goal) => (
-              <GoalCard key={goal.id} goal={goal} />
-            ))}
+      {/* Horizon View */}
+      {viewMode === 'horizon' && (
+        <>
+          {/* Tab Navigation */}
+          <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
+            {HORIZON_TABS.map((tab) => {
+              const isActive = activeTab === tab.value
+              const count = getGoalsByHorizon(tab.value).length
+
+              return (
+                <button
+                  key={tab.value}
+                  onClick={() => setActiveTab(tab.value)}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg font-body font-medium transition-all duration-200 whitespace-nowrap
+                    ${
+                      isActive
+                        ? `${tab.bgColor} ${tab.color} border-2 ${tab.borderColor} shadow-soft`
+                        : 'bg-white text-gray-500 border-2 border-lavender-100 hover:border-lavender-200'
+                    }
+                  `}
+                >
+                  {tab.label}
+                  {count > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-xs font-semibold ${
+                        isActive ? 'bg-white/50' : 'bg-lavender-100'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
           </div>
-        )}
-      </div>
+
+          {/* Content */}
+          <div
+            className={`rounded-2xl p-4 ${activeTabConfig?.bgColor || 'bg-lavender-100'} bg-opacity-30`}
+          >
+            {isLoading ? (
+              <LoadingSkeleton />
+            ) : filteredGoals.length === 0 ? (
+              <EmptyState horizon={activeTab} />
+            ) : (
+              <div className="space-y-3">
+                {filteredGoals.map((goal) => (
+                  <GoalCard key={goal.id} goal={goal} />
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Tree View */}
+      {viewMode === 'tree' && (
+        <GoalTreeView hierarchy={goalHierarchy} isLoading={isLoading} />
+      )}
     </div>
   )
 }

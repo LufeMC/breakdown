@@ -19,3 +19,6 @@ export type { ToastProps, ToastType, BreakdownToastProps } from './Toast'
 
 export { GoalCard } from './GoalCard'
 export type { GoalCardProps } from './GoalCard'
+
+export { GoalTreeView } from './GoalTreeView'
+export type { GoalTreeViewProps } from './GoalTreeView'
