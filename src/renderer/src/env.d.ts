@@ -9,3 +9,13 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
+
+// Types for Electron preload API exposed to renderer
+interface BreakdownAPI {
+  updateTrayBadge: (count: number) => void
+  onNavigate: (callback: (path: string) => void) => () => void
+}
+
+interface Window {
+  api: BreakdownAPI
+}

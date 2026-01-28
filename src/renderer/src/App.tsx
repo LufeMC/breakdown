@@ -10,12 +10,16 @@ import {
 } from '@renderer/pages'
 import { AuthProvider, BreakdownProvider } from '@renderer/contexts'
 import { Layout, ProtectedRoute } from '@renderer/components'
+import { useTrayIntegration } from '@renderer/hooks'
 
 /**
  * Protected routes wrapped with Layout.
  * Only accessible when authenticated.
  */
 function ProtectedApp(): React.JSX.Element {
+  // Integrate with Electron system tray for badge updates and navigation
+  useTrayIntegration()
+
   return (
     <Layout>
       <Routes>

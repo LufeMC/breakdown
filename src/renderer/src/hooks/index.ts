@@ -10,3 +10,5 @@ export type {
   StartBreakdownOptions,
   UseBreakdownFlowReturn
 } from './useBreakdownFlow'
+
+export { useTrayIntegration } from './useTrayIntegration'
