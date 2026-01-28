@@ -13,6 +13,7 @@ import {
   useDailyStateStore,
   useDailyRecommendationsStore
 } from '@renderer/stores'
+import { SkeletonList } from '@renderer/components'
 import type { EnergyMatch } from '@renderer/lib/agents/dailyRecommendation'
 import type { EnergyLevel } from '@renderer/types/database'
 import type { RecommendationWithDetails } from '@renderer/stores/useDailyRecommendationsStore'
@@ -55,32 +56,6 @@ const ENERGY_LEVEL_CONFIG: Record<EnergyLevel, { icon: string; label: string }> 
 // Components
 // ============================================================================
 
-/**
- * Loading skeleton for recommendations
- */
-function RecommendationSkeleton(): React.JSX.Element {
-  return (
-    <div className="bg-white rounded-2xl shadow-soft p-5 animate-pulse">
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex-1">
-          <div className="h-5 bg-lavender-100 rounded-lg w-3/4 mb-2" />
-          <div className="h-3 bg-lavender-50 rounded w-1/2" />
-        </div>
-        <div className="h-6 w-20 bg-mint-100 rounded-full" />
-      </div>
-      <div className="h-4 bg-lavender-50 rounded w-full mb-4" />
-      <div className="flex items-center gap-4">
-        <div className="h-4 w-16 bg-lavender-50 rounded" />
-        <div className="h-4 w-24 bg-lavender-50 rounded" />
-      </div>
-      <div className="flex gap-2 mt-4 pt-4 border-t border-lavender-100">
-        <div className="h-9 w-20 bg-coral-100 rounded-lg" />
-        <div className="h-9 w-24 bg-lavender-100 rounded-lg" />
-        <div className="h-9 w-16 bg-lavender-100 rounded-lg" />
-      </div>
-    </div>
-  )
-}
 
 /**
  * Empty state when no recommendations
@@ -551,11 +526,7 @@ export function MyDayPage(): React.JSX.Element {
 
         {/* Content */}
         {isLoading ? (
-          <div className="space-y-4">
-            <RecommendationSkeleton />
-            <RecommendationSkeleton />
-            <RecommendationSkeleton />
-          </div>
+          <SkeletonList variant="recommendation" count={3} gap="lg" />
         ) : error ? (
           <ErrorMessage message={error} onRetry={handleRefresh} />
         ) : !energyLevel ? (

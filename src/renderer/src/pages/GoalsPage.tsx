@@ -11,7 +11,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth, useBreakdownContext } from '@renderer/contexts'
 import { useGoalsStore } from '@renderer/stores'
-import { GoalCard, GoalTreeView, GoalEditModal, GoalDeleteModal, RegenerateBreakdownModal, Toast } from '@renderer/components'
+import { GoalCard, GoalTreeView, GoalEditModal, GoalDeleteModal, RegenerateBreakdownModal, Toast, SkeletonList } from '@renderer/components'
 import type { GoalEditData, ToastType } from '@renderer/components'
 import type { Goal, GoalHorizon } from '@renderer/types/database'
 import { deleteChildGoals } from '@renderer/lib/breakdown/database'
@@ -122,30 +122,6 @@ function EmptyState({ horizon }: EmptyStateProps): React.JSX.Element {
   )
 }
 
-// ============================================================================
-// Loading Skeleton Component
-// ============================================================================
-
-function LoadingSkeleton(): React.JSX.Element {
-  return (
-    <div className="space-y-3">
-      {[1, 2, 3].map((i) => (
-        <div
-          key={i}
-          className="bg-white rounded-xl shadow-soft p-4 border-2 border-lavender-100 animate-pulse"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex-1">
-              <div className="h-5 bg-lavender-100 rounded w-3/4 mb-3" />
-              <div className="h-3 bg-lavender-50 rounded w-1/4" />
-            </div>
-            <div className="h-5 bg-lavender-100 rounded w-20" />
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
 
 // ============================================================================
 // Main Component
@@ -432,7 +408,7 @@ export function GoalsPage(): React.JSX.Element {
             className={`rounded-2xl p-4 ${activeTabConfig?.bgColor || 'bg-lavender-100'} bg-opacity-30`}
           >
             {isLoading ? (
-              <LoadingSkeleton />
+              <SkeletonList variant="goal" count={3} />
             ) : filteredGoals.length === 0 ? (
               <EmptyState horizon={activeTab} />
             ) : (

@@ -23,7 +23,7 @@ import {
 } from '@dnd-kit/core'
 import { useAuth } from '@renderer/contexts'
 import { useActionPlansStore, useGoalsStore } from '@renderer/stores'
-import { KanbanCard } from '@renderer/components'
+import { KanbanCard, KanbanBoardSkeleton } from '@renderer/components'
 import { fireCascadeConfetti } from '@renderer/lib/confetti'
 import type { KanbanStatus, Goal } from '@renderer/types/database'
 import type {
@@ -451,42 +451,6 @@ function EmptyState(): React.JSX.Element {
   )
 }
 
-// ============================================================================
-// Loading Skeleton Component
-// ============================================================================
-
-function LoadingSkeleton(): React.JSX.Element {
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-      {COLUMN_CONFIG.map((column) => (
-        <div
-          key={column.status}
-          className={`rounded-2xl ${column.bgColor} p-4 min-h-[400px]`}
-        >
-          {/* Header skeleton */}
-          <div className={`rounded-xl ${column.headerBgColor} p-3 mb-4`}>
-            <div className="flex items-center justify-between">
-              <div className="h-5 bg-white/50 rounded w-20 animate-pulse" />
-              <div className="h-5 w-6 bg-white/50 rounded-full animate-pulse" />
-            </div>
-          </div>
-          {/* Card skeletons */}
-          <div className="space-y-3">
-            {[1, 2].map((i) => (
-              <div
-                key={i}
-                className="bg-white rounded-xl shadow-soft p-4 animate-pulse"
-              >
-                <div className="h-4 bg-lavender-100 rounded w-3/4 mb-3" />
-                <div className="h-3 bg-lavender-50 rounded w-1/2" />
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
 
 // ============================================================================
 // Swimlane Component (for In Progress column)
@@ -824,7 +788,7 @@ export function KanbanPage(): React.JSX.Element {
       )}
 
       {/* Loading State */}
-      {isLoading && <LoadingSkeleton />}
+      {isLoading && <KanbanBoardSkeleton />}
 
       {/* Empty State */}
       {!isLoading && !hasActionPlans && <EmptyState />}

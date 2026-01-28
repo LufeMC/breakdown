@@ -13,7 +13,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useAuth } from '@renderer/contexts'
 import { useGoalsStore, useActionPlansStore } from '@renderer/stores'
-import { RegenerateActionPlanModal } from '@renderer/components'
+import { RegenerateActionPlanModal, SkeletonCard } from '@renderer/components'
 import type { ActionPlanWithProgress } from '@renderer/stores/useActionPlansStore'
 import type { Goal, Task, PhaseWithTasks, EnergyLevel } from '@renderer/types/database'
 
@@ -295,49 +295,6 @@ function PhaseAccordion({
   )
 }
 
-/**
- * Loading skeleton for the page
- */
-function LoadingSkeleton(): React.JSX.Element {
-  return (
-    <div className="animate-pulse space-y-6">
-      {/* Breadcrumb skeleton */}
-      <div className="flex items-center gap-2">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="flex items-center gap-2">
-            <div className="h-6 bg-lavender-100 rounded-full w-24" />
-            {i < 4 && <div className="w-4 h-4 bg-lavender-100 rounded" />}
-          </div>
-        ))}
-      </div>
-
-      {/* Objective skeleton */}
-      <div className="bg-white rounded-xl shadow-soft p-6">
-        <div className="h-5 bg-lavender-100 rounded w-24 mb-3" />
-        <div className="h-6 bg-lavender-50 rounded w-3/4" />
-      </div>
-
-      {/* Done When skeleton */}
-      <div className="bg-white rounded-xl shadow-soft p-6">
-        <div className="h-5 bg-lavender-100 rounded w-32 mb-4" />
-        <div className="space-y-2">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-5 bg-lavender-50 rounded w-full" />
-          ))}
-        </div>
-      </div>
-
-      {/* Phases skeleton */}
-      <div className="space-y-3">
-        {[1, 2].map((i) => (
-          <div key={i} className="bg-white rounded-xl shadow-soft p-4">
-            <div className="h-6 bg-lavender-100 rounded w-1/3" />
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 /**
  * Error state component
@@ -521,7 +478,7 @@ export function ActionPlanDetailPage(): React.JSX.Element {
   if (isLoading) {
     return (
       <div className="px-4 py-6 max-w-4xl mx-auto">
-        <LoadingSkeleton />
+        <SkeletonCard variant="action-plan" />
       </div>
     )
   }
