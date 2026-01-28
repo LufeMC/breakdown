@@ -64,7 +64,12 @@ export interface ActionPlansState {
 
   // Actions
   fetchActionPlans: (userId: string) => Promise<void>
-  updateActionPlanStatus: (id: string, status: KanbanStatus) => Promise<void>
+  /**
+   * Update an action plan's kanban status
+   * When moved to 'completed', triggers cascade completion up the goal hierarchy
+   * @returns Object with completedGoalIds array (for confetti triggers)
+   */
+  updateActionPlanStatus: (id: string, status: KanbanStatus) => Promise<{ completedGoalIds: string[] }>
   completeTask: (taskId: string, completed: boolean) => Promise<void>
   setActionPlans: (actionPlans: ActionPlanWithProgress[]) => void
   addActionPlan: (actionPlan: ActionPlanWithProgress) => void
@@ -316,6 +321,8 @@ export const useActionPlansStore = create<ActionPlansState>((set, get) => ({
   /**
    * Update an action plan's kanban status (for drag and drop)
    * Performs optimistic update for responsive UI
+   * When status changes to 'completed', triggers cascade completion up goal hierarchy
+   * @returns Object with completedGoalIds for triggering confetti animations
    */
   updateActionPlanStatus: async (id: string, status: KanbanStatus) => {
     const currentPlan = get().actionPlansById[id]
@@ -344,6 +351,19 @@ export const useActionPlansStore = create<ActionPlansState>((set, get) => ({
       }
 
       set({ isUpdatingStatus: null, error: null })
+
+      // If moved to completed, trigger cascade completion up the goal hierarchy
+      let completedGoalIds: string[] = []
+      if (status === 'completed') {
+        // Import goalsStore dynamically to avoid circular dependency
+        const { useGoalsStore } = await import('./useGoalsStore')
+        const goalsStore = useGoalsStore.getState()
+
+        // Start cascade from the daily goal associated with this action plan
+        completedGoalIds = await goalsStore.cascadeGoalCompletion(currentPlan.goal_id)
+      }
+
+      return { completedGoalIds }
     } catch (error) {
       // Rollback optimistic update
       set((state) => ({

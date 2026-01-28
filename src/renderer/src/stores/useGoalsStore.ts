@@ -53,6 +53,14 @@ export interface GoalsState {
   clearError: () => void
   reset: () => void
 
+  /**
+   * Cascade goal completion up the hierarchy
+   * When a goal is marked complete, check if all siblings are complete
+   * and if so, mark the parent as complete, continuing up the tree
+   * @returns Array of completed goal IDs during cascade (for confetti trigger)
+   */
+  cascadeGoalCompletion: (goalId: string) => Promise<string[]>
+
   // Computed helpers
   getGoalById: (id: string) => Goal | undefined
   getGoalsByHorizon: (horizon: GoalHorizon) => Goal[]
@@ -60,6 +68,7 @@ export interface GoalsState {
   getRootGoals: () => Goal[]
   getGoalHierarchy: () => GoalWithChildren[]
   getAncestors: (goalId: string) => Goal[]
+  getSiblingGoals: (goalId: string) => Goal[]
 }
 
 // ============================================================================
@@ -541,6 +550,104 @@ export const useGoalsStore = create<GoalsState>((set, get) => ({
   getAncestors: (goalId: string) => {
     const state = get()
     return getAncestorChain(goalId, state.goalsById)
+  },
+
+  /**
+   * Get all sibling goals (goals with the same parent)
+   */
+  getSiblingGoals: (goalId: string) => {
+    const state = get()
+    const goal = state.goalsById[goalId]
+    if (!goal) return []
+
+    // Find all goals with the same parent_goal_id
+    return state.goals.filter(
+      (g) => g.parent_goal_id === goal.parent_goal_id && g.id !== goalId
+    )
+  },
+
+  // ============================================================================
+  // Cascade Completion Action
+  // ============================================================================
+
+  /**
+   * Cascade goal completion up the hierarchy
+   * When a goal is marked complete, check if all siblings are complete
+   * and if so, mark the parent as complete, continuing up the tree
+   *
+   * @param goalId - The ID of the goal to start cascade from
+   * @returns Array of completed goal IDs during cascade (for confetti trigger)
+   */
+  cascadeGoalCompletion: async (goalId: string) => {
+    const completedGoalIds: string[] = []
+    let currentGoalId = goalId
+
+    while (currentGoalId) {
+      const state = get()
+      const currentGoal = state.goalsById[currentGoalId]
+
+      if (!currentGoal) break
+
+      // Mark the current goal as completed if not already
+      if (currentGoal.status !== 'completed') {
+        try {
+          const { data, error } = await supabase
+            .from('goals')
+            .update({ status: 'completed' })
+            .eq('id', currentGoalId)
+            .select()
+            .single()
+
+          if (error) {
+            console.error(`Failed to mark goal ${currentGoalId} as completed:`, error)
+            break
+          }
+
+          const updatedGoal = data as Goal
+          completedGoalIds.push(currentGoalId)
+
+          // Update local state
+          set((s) => ({
+            goals: s.goals.map((g) => (g.id === currentGoalId ? updatedGoal : g)),
+            goalsById: { ...s.goalsById, [currentGoalId]: updatedGoal }
+          }))
+        } catch (error) {
+          console.error(`Error marking goal ${currentGoalId} as completed:`, error)
+          break
+        }
+      } else {
+        // Already completed, just add to list
+        completedGoalIds.push(currentGoalId)
+      }
+
+      // Check if this goal has a parent
+      if (!currentGoal.parent_goal_id) {
+        // No parent, cascade complete
+        break
+      }
+
+      // Get all siblings (including the current goal)
+      const refreshedState = get()
+      const siblings = refreshedState.goals.filter(
+        (g) => g.parent_goal_id === currentGoal.parent_goal_id
+      )
+
+      // Check if ALL siblings are completed
+      const allSiblingsComplete = siblings.every((sibling) => {
+        const latestSibling = refreshedState.goalsById[sibling.id]
+        return latestSibling?.status === 'completed'
+      })
+
+      if (allSiblingsComplete) {
+        // Move up to parent and continue cascade
+        currentGoalId = currentGoal.parent_goal_id
+      } else {
+        // Not all siblings complete, stop cascade
+        break
+      }
+    }
+
+    return completedGoalIds
   }
 }))
 

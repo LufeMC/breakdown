@@ -21,8 +21,9 @@ import {
   type DragStartEvent
 } from '@dnd-kit/core'
 import { useAuth } from '@renderer/contexts'
-import { useActionPlansStore } from '@renderer/stores'
+import { useActionPlansStore, useGoalsStore } from '@renderer/stores'
 import { KanbanCard } from '@renderer/components'
+import { fireCascadeConfetti } from '@renderer/lib/confetti'
 import type { KanbanStatus } from '@renderer/types/database'
 import type {
   ActionPlanWithProgress,
@@ -390,6 +391,7 @@ export function KanbanPage(): React.JSX.Element {
     getActionPlanById,
     updateActionPlanStatus
   } = useActionPlansStore()
+  const { goalsById } = useGoalsStore()
 
   // Track actively dragging item for overlay
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -448,7 +450,12 @@ export function KanbanPage(): React.JSX.Element {
     // Only update if the status actually changed
     if (draggedPlan.kanban_status !== targetStatus) {
       try {
-        await updateActionPlanStatus(draggedPlanId, targetStatus)
+        const result = await updateActionPlanStatus(draggedPlanId, targetStatus)
+
+        // Fire confetti for completion cascade
+        if (targetStatus === 'completed' && result.completedGoalIds.length > 0) {
+          fireCascadeConfetti(result.completedGoalIds, goalsById)
+        }
       } catch (err) {
         // Error handling is done in the store with rollback
         console.error('Failed to update action plan status:', err)
