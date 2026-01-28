@@ -11,7 +11,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth, useBreakdownContext } from '@renderer/contexts'
 import { useGoalsStore } from '@renderer/stores'
-import { GoalCard, GoalTreeView, GoalEditModal, GoalDeleteModal, Toast } from '@renderer/components'
+import { GoalCard, GoalTreeView, GoalEditModal, GoalDeleteModal, RegenerateBreakdownModal, Toast } from '@renderer/components'
 import type { GoalEditData, ToastType } from '@renderer/components'
 import type { Goal, GoalHorizon } from '@renderer/types/database'
 import { deleteChildGoals } from '@renderer/lib/breakdown/database'
@@ -168,6 +168,11 @@ export function GoalsPage(): React.JSX.Element {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 
+  // Regenerate modal state
+  const [regeneratingGoal, setRegeneratingGoal] = useState<Goal | null>(null)
+  const [isRegenerateModalOpen, setIsRegenerateModalOpen] = useState(false)
+  const [isRegenerating, setIsRegenerating] = useState(false)
+
   // Toast state
   const [toast, setToast] = useState<{ message: string; type: ToastType } | null>(null)
 
@@ -223,6 +228,67 @@ export function GoalsPage(): React.JSX.Element {
       setToast({ message: 'Failed to delete goal', type: 'error' })
     } finally {
       setIsDeleting(false)
+    }
+  }
+
+  // Handle opening the regenerate modal
+  const handleRegenerateGoal = (goal: Goal): void => {
+    setRegeneratingGoal(goal)
+    setIsRegenerateModalOpen(true)
+  }
+
+  // Handle closing the regenerate modal
+  const handleCloseRegenerateModal = (): void => {
+    setIsRegenerateModalOpen(false)
+    setRegeneratingGoal(null)
+  }
+
+  // Handle confirming regeneration
+  const handleConfirmRegenerate = async (goalId: string, feedback: string | null): Promise<void> => {
+    if (!user?.id) return
+
+    setIsRegenerating(true)
+    try {
+      // Delete existing children (cascade will handle nested descendants and action plans)
+      await deleteChildGoals(goalId)
+
+      // Refetch goals to reflect deleted children
+      await fetchGoals(user.id)
+
+      // Get the updated goal from the store
+      const updatedGoal = useGoalsStore.getState().getGoalById(goalId)
+
+      if (updatedGoal) {
+        // Get ancestors for the breakdown context
+        const ancestors = getAncestors(goalId)
+
+        // Build additional context with feedback if provided
+        let additionalContext = updatedGoal.context || undefined
+        if (feedback) {
+          additionalContext = additionalContext
+            ? `${additionalContext}\n\n## Regeneration Feedback\n${feedback}`
+            : `## Regeneration Feedback\n${feedback}`
+        }
+
+        // Start the breakdown cascade
+        await startBreakdown(updatedGoal, {
+          userId: user.id,
+          ancestors,
+          additionalContext,
+          onComplete: () => {
+            // Refresh goals after breakdown completes
+            fetchGoals(user.id)
+            setToast({ message: 'Breakdown regenerated successfully', type: 'success' })
+          }
+        })
+      }
+
+      handleCloseRegenerateModal()
+    } catch (err) {
+      console.error('Failed to regenerate breakdown:', err)
+      setToast({ message: 'Failed to regenerate breakdown', type: 'error' })
+    } finally {
+      setIsRegenerating(false)
     }
   }
 
@@ -372,7 +438,7 @@ export function GoalsPage(): React.JSX.Element {
             ) : (
               <div className="space-y-3">
                 {filteredGoals.map((goal) => (
-                  <GoalCard key={goal.id} goal={goal} onEdit={handleEditGoal} onDelete={handleDeleteGoal} />
+                  <GoalCard key={goal.id} goal={goal} onEdit={handleEditGoal} onDelete={handleDeleteGoal} onRegenerate={handleRegenerateGoal} />
                 ))}
               </div>
             )}
@@ -382,7 +448,7 @@ export function GoalsPage(): React.JSX.Element {
 
       {/* Tree View */}
       {viewMode === 'tree' && (
-        <GoalTreeView hierarchy={goalHierarchy} isLoading={isLoading} onEdit={handleEditGoal} onDelete={handleDeleteGoal} />
+        <GoalTreeView hierarchy={goalHierarchy} isLoading={isLoading} onEdit={handleEditGoal} onDelete={handleDeleteGoal} onRegenerate={handleRegenerateGoal} />
       )}
 
       {/* Goal Edit Modal */}
@@ -401,6 +467,15 @@ export function GoalsPage(): React.JSX.Element {
         onClose={handleCloseDeleteModal}
         onConfirm={handleConfirmDelete}
         isLoading={isDeleting}
+      />
+
+      {/* Regenerate Breakdown Modal */}
+      <RegenerateBreakdownModal
+        goal={regeneratingGoal}
+        isOpen={isRegenerateModalOpen}
+        onClose={handleCloseRegenerateModal}
+        onConfirm={handleConfirmRegenerate}
+        isLoading={isRegenerating}
       />
 
       {/* Success/Error Toast */}

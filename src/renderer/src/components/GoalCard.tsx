@@ -21,6 +21,7 @@ export interface GoalCardProps {
   goal: Goal
   onEdit?: (goal: Goal) => void
   onDelete?: (goal: Goal) => void
+  onRegenerate?: (goal: Goal) => void
 }
 
 // ============================================================================
@@ -205,6 +206,27 @@ function TrashIcon(): React.JSX.Element {
   )
 }
 
+function RefreshIcon(): React.JSX.Element {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+      <path d="M16 16h5v5" />
+    </svg>
+  )
+}
+
 function ChevronDownIcon(): React.JSX.Element {
   return (
     <svg
@@ -311,7 +333,7 @@ function BreakdownStatusBadge({ status }: BreakdownStatusBadgeProps): React.JSX.
 // GoalCard Component
 // ============================================================================
 
-export function GoalCard({ goal, onEdit, onDelete }: GoalCardProps): React.JSX.Element {
+export function GoalCard({ goal, onEdit, onDelete, onRegenerate }: GoalCardProps): React.JSX.Element {
   const [isExpanded, setIsExpanded] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
 
@@ -327,6 +349,9 @@ export function GoalCard({ goal, onEdit, onDelete }: GoalCardProps): React.JSX.E
   const isOverdue = deadlineDisplay === 'Overdue'
   const isDailyGoal = goal.horizon === 'daily'
   const hasChildren = children.length > 0
+
+  // Can regenerate if: not daily goal, has children (breakdown exists)
+  const canRegenerate = !isDailyGoal && hasChildren
 
   // Handle click to toggle expand
   const handleCardClick = (): void => {
@@ -346,6 +371,12 @@ export function GoalCard({ goal, onEdit, onDelete }: GoalCardProps): React.JSX.E
   const handleDeleteClick = (e: React.MouseEvent): void => {
     e.stopPropagation()
     onDelete?.(goal)
+  }
+
+  // Handle regenerate click
+  const handleRegenerateClick = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    onRegenerate?.(goal)
   }
 
   return (
@@ -399,7 +430,7 @@ export function GoalCard({ goal, onEdit, onDelete }: GoalCardProps): React.JSX.E
 
           {/* Right Side: Status Badge + Actions */}
           <div className="flex items-start gap-2">
-            {/* Edit/Delete buttons (show on hover) */}
+            {/* Edit/Regenerate/Delete buttons (show on hover) */}
             <div
               className={`flex items-center gap-1 transition-opacity duration-200 ${
                 isHovered ? 'opacity-100' : 'opacity-0'
@@ -412,6 +443,15 @@ export function GoalCard({ goal, onEdit, onDelete }: GoalCardProps): React.JSX.E
                   title="Edit goal"
                 >
                   <EditIcon />
+                </button>
+              )}
+              {onRegenerate && canRegenerate && (
+                <button
+                  onClick={handleRegenerateClick}
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-lavender-400 hover:bg-lavender-50 transition-colors"
+                  title="Regenerate breakdown"
+                >
+                  <RefreshIcon />
                 </button>
               )}
               {onDelete && (

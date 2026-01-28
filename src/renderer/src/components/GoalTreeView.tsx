@@ -21,6 +21,7 @@ export interface GoalTreeViewProps {
   isLoading?: boolean
   onEdit?: (goal: GoalWithChildren) => void
   onDelete?: (goal: GoalWithChildren) => void
+  onRegenerate?: (goal: GoalWithChildren) => void
 }
 
 interface TreeNodeProps {
@@ -30,6 +31,7 @@ interface TreeNodeProps {
   toggleNode: (id: string) => void
   onEdit?: (goal: GoalWithChildren) => void
   onDelete?: (goal: GoalWithChildren) => void
+  onRegenerate?: (goal: GoalWithChildren) => void
 }
 
 // ============================================================================
@@ -229,16 +231,40 @@ function TrashIcon(): React.JSX.Element {
   )
 }
 
+function RefreshIcon(): React.JSX.Element {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+      <path d="M16 16h5v5" />
+    </svg>
+  )
+}
+
 // ============================================================================
 // Tree Node Component
 // ============================================================================
 
-function TreeNode({ node, level, expandedNodes, toggleNode, onEdit, onDelete }: TreeNodeProps): React.JSX.Element {
+function TreeNode({ node, level, expandedNodes, toggleNode, onEdit, onDelete, onRegenerate }: TreeNodeProps): React.JSX.Element {
   const hasChildren = node.children.length > 0
   const isExpanded = expandedNodes.has(node.id)
   const horizonColors = HORIZON_COLORS[node.horizon]
   const horizonLabel = HORIZON_LABELS[node.horizon]
   const isDailyGoal = node.horizon === 'daily'
+
+  // Can regenerate if: not daily goal, has children (breakdown exists)
+  const canRegenerate = !isDailyGoal && hasChildren
 
   const handleToggle = (e: React.MouseEvent): void => {
     e.stopPropagation()
@@ -253,6 +279,11 @@ function TreeNode({ node, level, expandedNodes, toggleNode, onEdit, onDelete }: 
   const handleDelete = (e: React.MouseEvent): void => {
     e.stopPropagation()
     onDelete?.(node)
+  }
+
+  const handleRegenerate = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    onRegenerate?.(node)
   }
 
   return (
@@ -316,6 +347,17 @@ function TreeNode({ node, level, expandedNodes, toggleNode, onEdit, onDelete }: 
           </button>
         )}
 
+        {/* Regenerate Button (hover reveal) */}
+        {onRegenerate && canRegenerate && (
+          <button
+            onClick={handleRegenerate}
+            className="opacity-0 group-hover:opacity-100 p-1 rounded text-gray-400 hover:text-lavender-400 hover:bg-lavender-50 transition-all"
+            title="Regenerate breakdown"
+          >
+            <RefreshIcon />
+          </button>
+        )}
+
         {/* Delete Button (hover reveal) */}
         {onDelete && (
           <button
@@ -352,6 +394,7 @@ function TreeNode({ node, level, expandedNodes, toggleNode, onEdit, onDelete }: 
               toggleNode={toggleNode}
               onEdit={onEdit}
               onDelete={onDelete}
+              onRegenerate={onRegenerate}
             />
           ))}
         </div>
@@ -440,7 +483,7 @@ function EmptyState(): React.JSX.Element {
 // Main Component
 // ============================================================================
 
-export function GoalTreeView({ hierarchy, isLoading, onEdit, onDelete }: GoalTreeViewProps): React.JSX.Element {
+export function GoalTreeView({ hierarchy, isLoading, onEdit, onDelete, onRegenerate }: GoalTreeViewProps): React.JSX.Element {
   // Filter to only show root nodes that are user-created (not AI generated)
   const userCreatedRoots = hierarchy.filter((goal) => !goal.is_ai_generated)
 
@@ -582,6 +625,7 @@ export function GoalTreeView({ hierarchy, isLoading, onEdit, onDelete }: GoalTre
             toggleNode={toggleNode}
             onEdit={onEdit}
             onDelete={onDelete}
+            onRegenerate={onRegenerate}
           />
         ))}
       </div>

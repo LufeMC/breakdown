@@ -37,3 +37,6 @@ export type { EnergySelectorProps, EnergySelectorModalProps } from './EnergySele
 
 export { RegenerateActionPlanModal } from './RegenerateActionPlanModal'
 export type { RegenerateActionPlanModalProps } from './RegenerateActionPlanModal'
+
+export { RegenerateBreakdownModal } from './RegenerateBreakdownModal'
+export type { RegenerateBreakdownModalProps } from './RegenerateBreakdownModal'
