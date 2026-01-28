@@ -877,3 +877,20 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Edit button uses opacity transition for hover reveal: `opacity-0 group-hover:opacity-100`
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-27 - US-053
+- What was implemented: Goal deletion with cascade and confirmation modal
+- Files changed:
+  - `src/renderer/src/components/GoalDeleteModal.tsx` - New delete confirmation modal with descendant count
+  - `src/renderer/src/components/GoalTreeView.tsx` - Added onDelete prop and delete button on tree nodes
+  - `src/renderer/src/components/index.ts` - Added GoalDeleteModal exports
+  - `src/renderer/src/pages/GoalsPage.tsx` - Integrated delete modal and success toast
+- **Learnings for future iterations:**
+  - `GoalDeleteModal` displays descendant count using `countDescendants()` helper function
+  - Delete button styling: coral colors for danger action, `hover:text-coral-300 hover:bg-coral-50`
+  - `GoalTreeView` now supports both onEdit and onDelete callbacks, passed recursively to all TreeNode levels
+  - Toast component requires `isVisible` prop (not just conditional rendering) and uses `onDismiss` (not `onClose`)
+  - The `deleteGoal` action in useGoalsStore already handles FK cascade via database and local state cleanup
+  - Delete confirmation shows warning with `AlertTriangleIcon` in peach colors when there are descendants
+  - Manual browser verification needed (no dev-browser skill available)
+---
