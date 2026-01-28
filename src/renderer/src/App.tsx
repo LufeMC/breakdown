@@ -1,26 +1,7 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import { RegisterPage, LoginPage, GoalsPage, KanbanPage } from '@renderer/pages'
+import { RegisterPage, LoginPage, GoalsPage, KanbanPage, MyDayPage } from '@renderer/pages'
 import { AuthProvider, BreakdownProvider } from '@renderer/contexts'
 import { Layout, ProtectedRoute } from '@renderer/components'
-
-/**
- * Placeholder pages for routes that will be implemented in future stories.
- * These show a simple message indicating the page is coming soon.
- */
-
-
-function MyDayPage(): React.JSX.Element {
-  return (
-    <div className="flex flex-col items-center justify-center py-12">
-      <div className="bg-white rounded-2xl shadow-soft-lg p-8 text-center max-w-md">
-        <h1 className="font-heading text-2xl font-bold text-peach-300 mb-2">My Day</h1>
-        <p className="font-body text-lavender-400">
-          Your daily recommendations will appear here. Coming soon!
-        </p>
-      </div>
-    </div>
-  )
-}
 
 function WeeklyReviewPage(): React.JSX.Element {
   return (
