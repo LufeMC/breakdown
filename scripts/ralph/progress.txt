@@ -598,3 +598,19 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - View mode toggle in GoalsPage header allows switching between horizon tabs and tree view
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-28 - US-037
+- What was implemented: Created Zustand store for action plans state management
+- Files changed:
+  - `src/renderer/src/stores/useActionPlansStore.ts` - New Zustand store for action plans
+  - `src/renderer/src/stores/index.ts` - Added barrel export for useActionPlansStore
+- **Learnings for future iterations:**
+  - `useActionPlansStore` follows same patterns as `useGoalsStore` with create<StateType>((set, get) => ({ ... }))
+  - `ActionPlanWithProgress` extends `ActionPlanWithDetails` with computed progress, substate, totalTasks, completedTasks
+  - `ActionPlanSubstate` type: 'not_started' | 'just_started' | 'midway' | 'almost_done' | 'completed' for swimlanes
+  - fetchActionPlans queries through goals table to find user's daily goals, then fetches action_plans with nested phases/tasks
+  - Uses Supabase nested select: `phases ( *, tasks (*) )` to get full hierarchy in single query
+  - `updateActionPlanStatus()` and `completeTask()` use optimistic updates with rollback on error
+  - `completeTask()` recalculates progress/substate after task completion and updates the containing action plan
+  - Helper getters: `getActionPlansByStatus()` for Kanban columns, `getActionPlansBySubstate()` for swimlanes
+---
