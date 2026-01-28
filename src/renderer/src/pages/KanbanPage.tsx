@@ -140,10 +140,13 @@ const DATE_FILTER_OPTIONS: DateFilterConfig[] = [
 ]
 
 /**
- * Helper to get date string in YYYY-MM-DD format for comparison
+ * Helper to get date string in YYYY-MM-DD format for comparison (local timezone)
  */
 function getDateString(date: Date): string {
-  return date.toISOString().split('T')[0]
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
 }
 
 /**
