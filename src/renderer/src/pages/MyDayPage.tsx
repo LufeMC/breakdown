@@ -472,13 +472,21 @@ export function MyDayPage(): React.JSX.Element {
         // Move action plan to in_progress
         const { updateActionPlanStatus } = useActionPlansStore.getState()
         await updateActionPlanStatus(actionPlanId, 'in_progress')
+
+        // Auto-refresh recommendations after accepting one
+        // Get the latest action plans state after the status update
+        const { actionPlans: updatedPlans } = useActionPlansStore.getState()
+        if (user?.id && energyLevel) {
+          // Use the updated plans to regenerate recommendations
+          await generateRecommendations(user.id, energyLevel, updatedPlans, getAncestors)
+        }
       } catch (err) {
         console.error('Failed to start action plan:', err)
       } finally {
         setIsProcessing(null)
       }
     },
-    [updateRecommendationStatus]
+    [updateRecommendationStatus, user?.id, energyLevel, generateRecommendations, getAncestors]
   )
 
   const handleNotToday = useCallback(
