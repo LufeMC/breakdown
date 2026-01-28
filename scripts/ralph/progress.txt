@@ -510,3 +510,19 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - deleteGoal finds all descendants iteratively to avoid nested function declarations in strict mode
   - Use `Object.keys()` and index-based loops for ES5 compatibility instead of Set iteration
 ---
+
+## 2026-01-28 - US-032
+- What was implemented: Created GoalCreationModal component with full form UI for capturing goals
+- Files changed:
+  - `src/renderer/src/components/GoalCreationModal.tsx` - New modal component with title input, horizon selector, deadline picker, confidence toggle, context textarea
+  - `src/renderer/src/components/Layout.tsx` - Added '+' button in nav header that opens the modal, plus modal state management
+  - `src/renderer/src/components/index.ts` - Added GoalCreationModal exports
+- **Learnings for future iterations:**
+  - Goal creation modal uses `GoalFormData` type with: title, horizon, deadline (null if not set), confidence ('know_how' | 'need_help'), context (null if empty)
+  - Modal follows existing component patterns: auto-focus on title input via ref, form state reset on open, keyboard support (Escape to close)
+  - Horizon selector uses pill buttons with unique pastel colors: daily=peach, weekly=mint, monthly=sky, quarterly=lavender
+  - Confidence toggle uses two large buttons with descriptive subtitles: "I know how" (mint) vs "I need help" (peach)
+  - The actual goal creation (database + breakdown cascade) will be implemented in US-033
+  - Layout component maintains modal open/loading state separately to prevent modal close during save
+  - Manual browser verification needed (no dev-browser skill available)
+---
