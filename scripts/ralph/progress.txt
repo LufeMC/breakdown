@@ -544,3 +544,19 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Toast auto-dismisses after 4s on success/error; manual dismiss resets breakdown state
   - Import breakdown context as `import { useBreakdownContext } from '@renderer/contexts'`
 ---
+
+## 2026-01-28 - US-034
+- What was implemented: Created goals list view with tab navigation by horizon and breakdown status badges
+- Files changed:
+  - `src/renderer/src/pages/GoalsPage.tsx` - New page component with full implementation
+  - `src/renderer/src/pages/index.ts` - Added GoalsPage export
+  - `src/renderer/src/App.tsx` - Updated to use new GoalsPage instead of placeholder
+- **Learnings for future iterations:**
+  - Tab navigation pattern: use array of config objects with value, label, colors for each horizon
+  - Breakdown status badge colors: pending=gray, breaking_down=sky+spinner, ready=mint+check, failed=coral+X
+  - `getGoalsByHorizon()` from store returns filtered goals without refetching from DB
+  - `formatDeadline()` helper provides user-friendly display: "Overdue", "Today", "Tomorrow", "X days", or "Mon DD"
+  - Empty state includes cute animated decorations using Tailwind's `animate-pulse` with delays
+  - Goal cards show AI badge with sparkles icon for `is_ai_generated: true` goals
+  - Manual browser verification needed (no dev-browser skill available)
+---
