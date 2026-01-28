@@ -1015,3 +1015,24 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Action plan confetti was already integrated in KanbanPage drag-drop handler (US-043)
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-27 - US-060
+- What was implemented: Created onboarding flow with 4-step carousel for new users
+- Files changed:
+  - `src/renderer/src/components/Onboarding.tsx` - New onboarding component with carousel, navigation dots, Skip/Done buttons
+  - `src/renderer/src/components/Layout.tsx` - Integrated onboarding modal to show after first login
+  - `src/renderer/src/components/index.ts` - Added barrel export for Onboarding component and helpers
+- **Learnings for future iterations:**
+  - `Onboarding` component: import as `import { Onboarding, hasCompletedOnboarding, markOnboardingComplete } from '@renderer/components'`
+  - Props: `isOpen: boolean`, `onComplete: () => void`
+  - localStorage key `breakdown-onboarding-completed` tracks if user has completed onboarding
+  - `hasCompletedOnboarding()` checks localStorage flag, returns boolean
+  - `markOnboardingComplete()` sets localStorage flag on Skip or Get Started
+  - Layout checks onboarding status after first login and shows modal if not completed
+  - Energy selector modal is prevented from showing during onboarding (via `!showOnboarding` in useEffect deps)
+  - Navigation dots are interactive - clicking jumps to that step
+  - Current dot has expanded width (w-8) for visual distinction
+  - Each step has its own color scheme: lavender, sky, mint, peach
+  - Step icons are inline SVGs for simplicity
+  - Manual browser verification needed (no dev-browser skill available)
+---
