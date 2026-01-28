@@ -840,3 +840,20 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Total remaining time calculated from uncompleted tasks' estimated_minutes
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-28 - US-051
+- What was implemented: Action Plan regeneration with modal and AI re-generation
+- Files changed:
+  - `src/renderer/src/components/RegenerateActionPlanModal.tsx` - New modal component with feedback textarea and confirmation
+  - `src/renderer/src/components/index.ts` - Added barrel export for RegenerateActionPlanModal
+  - `src/renderer/src/stores/useActionPlansStore.ts` - Added regenerateActionPlan function and isRegenerating state
+  - `src/renderer/src/pages/ActionPlanDetailPage.tsx` - Updated to use modal instead of route navigation
+- **Learnings for future iterations:**
+  - `regenerateActionPlan(id, feedback, userId)` handles the full flow: delete old plan, re-call Agent 1 + Agent 2, save new plan, refresh store
+  - Uses dynamic import for useGoalsStore to avoid circular dependencies (same pattern as cascadeGoalCompletion)
+  - Feedback is appended to the goal context with "## Regeneration Feedback" header for Agent 1
+  - Modal resets feedback state when closed to ensure clean slate for next regeneration
+  - `setInitialExpansionSet(false)` is called after regeneration to trigger re-expansion of the new phases
+  - The store's `fetchActionPlans` is called after saving to get fully populated data with phases/tasks joined
+  - Manual browser verification needed (no dev-browser skill available)
+---
