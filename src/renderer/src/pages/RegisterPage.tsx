@@ -5,6 +5,7 @@
 
 import { useState, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
+import { supabase } from '@renderer/lib/supabase'
 
 // ============================================================================
 // Types
@@ -113,14 +114,39 @@ export function RegisterPage(): React.JSX.Element {
       setSubmitError(null)
 
       try {
-        // TODO: US-026 will implement actual Supabase auth registration
-        // For now, we simulate the registration flow
-        await new Promise((resolve) => setTimeout(resolve, 1000))
+        const { error } = await supabase.auth.signUp({
+          email: formData.email,
+          password: formData.password
+        })
+
+        if (error) {
+          throw error
+        }
+
         setSubmitSuccess(true)
       } catch (error) {
-        setSubmitError(
-          error instanceof Error ? error.message : 'Registration failed. Please try again.'
-        )
+        // Handle specific Supabase auth errors with user-friendly messages
+        let errorMessage = 'Registration failed. Please try again.'
+
+        if (error instanceof Error) {
+          const message = error.message.toLowerCase()
+
+          if (message.includes('already registered') || message.includes('already exists')) {
+            errorMessage = 'An account with this email already exists.'
+          } else if (message.includes('invalid email')) {
+            errorMessage = 'Please enter a valid email address.'
+          } else if (message.includes('password')) {
+            errorMessage = 'Password does not meet requirements. Please use at least 8 characters.'
+          } else if (message.includes('rate limit') || message.includes('too many')) {
+            errorMessage = 'Too many attempts. Please try again later.'
+          } else if (message.includes('network') || message.includes('fetch')) {
+            errorMessage = 'Network error. Please check your connection and try again.'
+          } else {
+            errorMessage = error.message
+          }
+        }
+
+        setSubmitError(errorMessage)
       } finally {
         setIsLoading(false)
       }
