@@ -1,3 +1,40 @@
 # Ralph Progress Log
 Started: Tue Jan 27 18:58:08 PST 2026
+
+## Codebase Patterns
+- Use `electron-vite` for bundling Electron + React + TypeScript projects
+- Project structure: `src/main` for Electron main process, `src/preload` for preload scripts, `src/renderer` for React app
+- Run `npm run typecheck` to verify TypeScript types (combines node and web checks)
+- Tailwind v4 uses CSS-based configuration with `@theme` directive in `src/renderer/src/styles/globals.css`
+- Design system colors: lavender, mint, peach, sky, coral (with 50-400 shades)
+- Font families: `font-heading` (Nunito) for headers, `font-body` (Inter) for text
+- Soft shadow utilities: `shadow-soft`, `shadow-soft-md`, `shadow-soft-lg`, `shadow-soft-xl`
+
+---
+
+## 2026-01-27 19:XX - US-001
+- What was implemented: Verified the Electron + React + TypeScript project initialization
+- Files changed: None (project was already set up correctly from initial commit 7456cf5)
+- **Learnings for future iterations:**
+  - The project uses `electron-vite` (not plain Vite) for Electron-specific bundling
+  - React 19 is used (latest version)
+  - TypeScript is configured with separate configs: `tsconfig.node.json` for main/preload, `tsconfig.web.json` for renderer
+  - The app window is configured at 1280x800 with auto-hide menu bar
+  - HMR is configured via electron-vite's `is.dev` check and `ELECTRON_RENDERER_URL`
+---
+
+## 2026-01-27 19:XX - US-002
+- What was implemented: Tailwind CSS v4 setup with cute pastel design system
+- Files changed:
+  - `package.json` - Added tailwindcss, postcss, autoprefixer dependencies
+  - `src/renderer/src/styles/globals.css` - Created with @theme config for colors, fonts, shadows
+  - `src/renderer/index.html` - Added Google Fonts (Nunito, Inter)
+  - `src/renderer/src/main.tsx` - Import globals.css
+  - `src/renderer/src/App.tsx` - Updated to use Tailwind classes
+- **Learnings for future iterations:**
+  - Tailwind v4 uses CSS-based configuration with `@import "tailwindcss"` and `@theme` directive
+  - No tailwind.config.js needed in v4 - all config goes in CSS
+  - Custom properties defined in @theme become Tailwind utilities automatically (e.g., `bg-lavender`, `text-coral-300`)
+  - Google Fonts loaded via HTML link tags for Nunito (headings) and Inter (body)
+  - Border radius defaults: 8px (sm), 12px (default/md), 16px (lg), 20px (xl), 24px (2xl)
 ---

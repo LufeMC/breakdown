@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+/* Custom theme configuration for Breakdown app */
+@theme {
+  /* Pastel color palette */
+  --color-lavender: #E6E6FA;
+  --color-mint: #98FF98;
+  --color-peach: #FFCBA4;
+  --color-sky: #87CEEB;
+  --color-coral: #FF7F50;
+
+  /* Extended pastel shades */
+  --color-lavender-50: #F5F5FF;
+  --color-lavender-100: #EBEBFF;
+  --color-lavender-200: #E6E6FA;
+  --color-lavender-300: #D4D4F5;
+  --color-lavender-400: #C0C0EB;
+
+  --color-mint-50: #F0FFF0;
+  --color-mint-100: #CCFFCC;
+  --color-mint-200: #98FF98;
+  --color-mint-300: #7AE87A;
+  --color-mint-400: #5CD65C;
+
+  --color-peach-50: #FFF8F0;
+  --color-peach-100: #FFE8D4;
+  --color-peach-200: #FFCBA4;
+  --color-peach-300: #FFB880;
+  --color-peach-400: #FFA05C;
+
+  --color-sky-50: #F0F8FF;
+  --color-sky-100: #D4EFFF;
+  --color-sky-200: #87CEEB;
+  --color-sky-300: #6BC0E0;
+  --color-sky-400: #4FB2D4;
+
+  --color-coral-50: #FFF5F0;
+  --color-coral-100: #FFE0D4;
+  --color-coral-200: #FFA07A;
+  --color-coral-300: #FF7F50;
+  --color-coral-400: #FF6347;
+
+  /* Border radius defaults (cute rounded corners) */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+
+  /* Soft shadows */
+  --shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-soft-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+  --shadow-soft-lg: 0 8px 24px rgba(0, 0, 0, 0.10);
+  --shadow-soft-xl: 0 12px 32px rgba(0, 0, 0, 0.12);
+
+  /* Font families */
+  --font-heading: 'Nunito', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-sans: 'Inter', system-ui, sans-serif;
+}
+
+/* Base styles */
+@layer base {
+  html {
+    font-family: var(--font-body);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+  }
+}
+
+/* Utility classes for soft shadows */
+@layer utilities {
+  .shadow-soft {
+    box-shadow: var(--shadow-soft);
+  }
+
+  .shadow-soft-md {
+    box-shadow: var(--shadow-soft-md);
+  }
+
+  .shadow-soft-lg {
+    box-shadow: var(--shadow-soft-lg);
+  }
+
+  .shadow-soft-xl {
+    box-shadow: var(--shadow-soft-xl);
+  }
+}
