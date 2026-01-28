@@ -665,3 +665,20 @@ Started: Tue Jan 27 18:58:08 PST 2026
   - Card is accessible with role="button", tabIndex=0, and keyboard support (Enter/Space)
   - Manual browser verification needed (no dev-browser skill available)
 ---
+
+## 2026-01-28 - US-041
+- What was implemented: Kanban drag and drop functionality using @dnd-kit
+- Files changed:
+  - `package.json` - Added @dnd-kit/core, @dnd-kit/sortable, @dnd-kit/utilities dependencies
+  - `src/renderer/src/components/KanbanCard.tsx` - Made card draggable with useDraggable hook, added lift shadow and rotation effects
+  - `src/renderer/src/pages/KanbanPage.tsx` - Added DndContext, DragOverlay, droppable columns and swimlanes with highlight effects
+- **Learnings for future iterations:**
+  - Use `useDraggable` from @dnd-kit/core for drag source, `useDroppable` for drop targets
+  - `DragOverlay` component renders the dragged item outside the normal DOM flow for smooth dragging
+  - `CSS.Translate.toString(transform)` from @dnd-kit/utilities for transform style
+  - Droppable data can include custom properties like `status` and `substate` for identifying drop target
+  - `useSensors` with `PointerSensor` and `activationConstraint.distance` prevents accidental drags on click
+  - Place spread operators `{...listeners}` and `{...attributes}` before explicit `role` and `tabIndex` to allow overrides
+  - Optimistic updates with rollback are already implemented in useActionPlansStore's `updateActionPlanStatus`
+  - Manual browser verification needed (no dev-browser skill available)
+---
