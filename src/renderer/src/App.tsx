@@ -1,20 +1,15 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import { RegisterPage, LoginPage, GoalsPage, KanbanPage, MyDayPage, ActionPlanDetailPage } from '@renderer/pages'
+import {
+  RegisterPage,
+  LoginPage,
+  GoalsPage,
+  KanbanPage,
+  MyDayPage,
+  ActionPlanDetailPage,
+  WeeklyReviewPage
+} from '@renderer/pages'
 import { AuthProvider, BreakdownProvider } from '@renderer/contexts'
 import { Layout, ProtectedRoute } from '@renderer/components'
-
-function WeeklyReviewPage(): React.JSX.Element {
-  return (
-    <div className="flex flex-col items-center justify-center py-12">
-      <div className="bg-white rounded-2xl shadow-soft-lg p-8 text-center max-w-md">
-        <h1 className="font-heading text-2xl font-bold text-mint-300 mb-2">Weekly Review</h1>
-        <p className="font-body text-lavender-400">
-          Your weekly summary and insights will appear here. Coming soon!
-        </p>
-      </div>
-    </div>
-  )
-}
 
 /**
  * Protected routes wrapped with Layout.
